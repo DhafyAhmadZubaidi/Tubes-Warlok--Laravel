@@ -1,0 +1,156 @@
+@extends('layouts.app')
+
+@section('title', 'WarLok — Panel Admin Verifikasi Akun')
+
+@section('content')
+<section class="space-y-6">
+
+    <!-- Header Fitur Referensi autentikasi.html -->
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <span class="px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C] text-[11px] font-bold uppercase tracking-wider">Panel Administrator</span>
+            <h2 class="text-2xl font-extrabold text-[#2C3E50] mt-2">Verifikasi Akun Pendaftaran Merchant & Konsumen</h2>
+            <p class="text-sm text-gray-500">Tinjau berkas identitas, koordinat toko fisik, dan setujui atau tolak pendaftaran pengguna baru WarLok.</p>
+        </div>
+        <div class="bg-[#2C3E50] text-white px-4 py-3 rounded-xl text-xs font-bold shrink-0">
+            ⏳ Menunggu Verifikasi: <span class="bg-[#E74C3C] text-white px-2 py-0.5 rounded ml-1">{{ $stats['pending_total'] }} Akun</span>
+        </div>
+    </div>
+
+    <!-- Ringkasan Statistik Verifikasi -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+            <p class="text-xs text-gray-400 font-bold uppercase">Pending Merchant</p>
+            <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ $stats['pending_merchant'] }}</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Pengajuan toko baru</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+            <p class="text-xs text-gray-400 font-bold uppercase">Pending Konsumen</p>
+            <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ $stats['pending_konsumen'] }}</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Pendaftar mahasiswa/warga</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+            <p class="text-xs text-gray-400 font-bold uppercase">Merchant Aktif</p>
+            <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $stats['approved_merchant'] }}</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Toko terverifikasi</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+            <p class="text-xs text-gray-400 font-bold uppercase">Konsumen Aktif</p>
+            <p class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['approved_konsumen'] }}</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Pengguna terverifikasi</p>
+        </div>
+    </div>
+
+    <!-- Filter Role & Status -->
+    <div class="bg-white p-4 rounded-2xl border border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-gray-400 uppercase mr-1">Filter Peran:</span>
+            <a href="{{ route('admin.verifikasi', ['role' => 'all', 'status' => $filterStatus]) }}"
+               class="px-3 py-1.5 rounded-lg font-bold transition {{ $filterRole === 'all' ? 'bg-[#2C3E50] text-white' : 'bg-[#F5F5F5] text-[#2C3E50] hover:bg-gray-200' }}">
+                Semua ({{ $stats['pending_total'] }} Pending)
+            </a>
+            <a href="{{ route('admin.verifikasi', ['role' => 'merchant', 'status' => $filterStatus]) }}"
+               class="px-3 py-1.5 rounded-lg font-bold transition {{ $filterRole === 'merchant' ? 'bg-[#E74C3C] text-white' : 'bg-[#F5F5F5] text-[#2C3E50] hover:bg-gray-200' }}">
+                🏪 Merchant
+            </a>
+            <a href="{{ route('admin.verifikasi', ['role' => 'konsumen', 'status' => $filterStatus]) }}"
+               class="px-3 py-1.5 rounded-lg font-bold transition {{ $filterRole === 'konsumen' ? 'bg-[#E74C3C] text-white' : 'bg-[#F5F5F5] text-[#2C3E50] hover:bg-gray-200' }}">
+                🎓 Konsumen
+            </a>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-gray-400 uppercase mr-1">Status:</span>
+            @foreach(['all' => 'Semua', 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'] as $key => $label)
+                <a href="{{ route('admin.verifikasi', ['role' => $filterRole, 'status' => $key]) }}"
+                   class="px-3 py-1.5 rounded-lg font-semibold transition {{ $filterStatus === $key ? 'bg-[#2C3E50] text-white' : 'bg-[#F5F5F5] text-gray-600 hover:bg-gray-200' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+
+    <!-- Daftar Pengajuan & Akun Pengguna -->
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
+        <h3 class="text-base font-extrabold text-[#2C3E50]">Daftar Pendaftaran Akun Merchant & Konsumen</h3>
+
+        @forelse($users as $u)
+            <div class="p-4 rounded-xl border {{ $u->status_verifikasi === 'pending' ? 'bg-amber-50/50 border-amber-200' : 'bg-[#F5F5F5] border-gray-200' }} flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if($u->role === 'merchant')
+                            <span class="px-2.5 py-0.5 rounded bg-[#2C3E50] text-white font-bold uppercase text-[10px]">🏪 MERCHANT</span>
+                            <span class="font-extrabold text-sm text-[#2C3E50]">{{ $u->store->nama_toko ?? 'Toko ' . $u->name }}</span>
+                        @else
+                            <span class="px-2.5 py-0.5 rounded bg-indigo-600 text-white font-bold uppercase text-[10px]">🎓 KONSUMEN</span>
+                            <span class="font-extrabold text-sm text-[#2C3E50]">{{ $u->name }}</span>
+                        @endif
+
+                        @if($u->status_verifikasi === 'pending')
+                            <span class="bg-yellow-100 text-yellow-800 font-bold px-2.5 py-0.5 rounded">⏳ Menunggu Verifikasi</span>
+                        @elseif($u->status_verifikasi === 'approved')
+                            <span class="bg-green-100 text-green-700 font-bold px-2.5 py-0.5 rounded">✔ Terverifikasi Aktif</span>
+                        @else
+                            <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">✖ Pengajuan Ditolak</span>
+                        @endif
+                    </div>
+
+                    <p class="text-gray-700">
+                        Nama Pendaftar: <b>{{ $u->name }}</b> •
+                        Username: <code class="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-bold">{{ $u->username }}</code> •
+                        Email: {{ $u->email }}
+                    </p>
+
+                    @if($u->role === 'merchant')
+                        <p class="text-gray-600">
+                            📄 Berkas Legalitas: <b>{{ $u->store->nomor_legalitas ?? $u->no_identitas }}</b> •
+                            📍 Koordinat Toko: {{ $u->store->alamat_koordinat ?? $u->alamat }}
+                            @if($u->store)
+                                (Radius {{ $u->store->jarak_meter }}m dari Kampus)
+                            @endif
+                        </p>
+                    @else
+                        <p class="text-gray-600">
+                            🪪 Nomor Identitas (NIM/KTP): <b>{{ $u->no_identitas ?? '-' }}</b> •
+                            🏠 Alamat Kos: {{ $u->alamat ?? '-' }}
+                        </p>
+                    @endif
+
+                    @if($u->catatan_verifikasi)
+                        <p class="text-[11px] text-gray-500 italic">Catatan: {{ $u->catatan_verifikasi }}</p>
+                    @endif
+                </div>
+
+                <!-- Tombol Aksi Verifikasi Admin -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    @if($u->status_verifikasi !== 'approved')
+                        <form action="{{ route('admin.verifikasi.approve', $u) }}" method="POST">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition cursor-pointer shadow-sm">
+                                ✔ Setujui & Aktifkan
+                            </button>
+                        </form>
+                    @endif
+
+                    @if($u->status_verifikasi !== 'rejected')
+                        <form action="{{ route('admin.verifikasi.reject', $u) }}" method="POST" onsubmit="return confirm('Tolak pengajuan akun {{ $u->name }}?')">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="catatan" value="Berkas identitas / lokasi belum sesuai ketentuan WarLok.">
+                            <button type="submit" class="px-3.5 py-2 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-lg transition cursor-pointer shadow-sm">
+                                ✖ Tolak Pengajuan
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <div class="p-8 text-center text-gray-500 bg-[#F5F5F5] rounded-xl">
+                Tidak ada data akun pada filter ini.
+            </div>
+        @endforelse
+    </div>
+
+</section>
+@endsection
