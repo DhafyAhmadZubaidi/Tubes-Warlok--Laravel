@@ -64,7 +64,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return $this->redirectByRole($user)
-            ->with('success', 'Selamat datang kembali, ' . $user->name . '!');
+            ->with('success', 'Selamat datang kembali, ' . $user->name . '.');
     }
 
     public function showRegister(): View|RedirectResponse
@@ -78,7 +78,6 @@ class AuthController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
-        // Hanya Konsumen dan Merchant yang dapat mendaftar (Admin tidak memiliki registrasi)
         $rules = [
             'role' => ['required', 'in:konsumen,merchant'],
             'name' => ['required', 'string', 'max:255'],
@@ -122,7 +121,7 @@ class AuthController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('success', 'Registrasi berhasil dikirim! Akun Anda berstatus MENUNGGU VERIFIKASI ADMIN sebelum dapat digunakan login.');
+            ->with('success', 'Registrasi berhasil dikirim. Akun Anda berstatus menunggu verifikasi Admin sebelum dapat digunakan login.');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -133,13 +132,13 @@ class AuthController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('success', 'Anda telah berhasil keluar (logout) dari sistem WarLok.');
+            ->with('success', 'Anda telah berhasil keluar dari sistem WarLok.');
     }
 
     private function redirectByRole(User $user): RedirectResponse
     {
         return match ($user->role) {
-            'admin' => redirect()->route('admin.verifikasi'),
+            'admin' => redirect()->route('admin.dashboard'),
             'merchant' => redirect()->route('merchant.dashboard'),
             default => redirect()->route('konsumen.dashboard'),
         };

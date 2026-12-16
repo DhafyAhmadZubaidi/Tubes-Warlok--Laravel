@@ -1,27 +1,41 @@
 @extends('layouts.app')
 
-@section('title', 'WarLok — Showcase & Komparasi Harga')
+@section('title', 'WarLok — Showcase & Radius')
 
 @push('styles')
 <style>
     article.showcase-card { transition: box-shadow .18s ease, transform .18s ease; }
     article.showcase-card:hover { box-shadow: 0 6px 24px rgba(44,62,80,.12); transform: translateY(-2px); }
     .chip-active { background:#E74C3C !important; color:#fff !important; border-color:#E74C3C !important; }
+    #showcaseRoot[data-view="map"] #list { display: none; }
+    #showcaseRoot[data-view="map"] #mapAside { display: block; }
+    @media (min-width: 1024px) {
+        #showcaseRoot[data-view="map"] #list { display: grid; }
+        #mapAside { display: block !important; }
+    }
 </style>
 @endpush
 
 @section('content')
-<div id="showcaseRoot" data-view="list" class="group">
+<div id="showcaseRoot" data-view="list">
 
-    <!-- ===== CARI & LOKASI (Referensi showcase.html) ===== -->
+    <!-- ===== CARI & LOKASI (Mengacu pada showcase.html, dengan SVG murni) ===== -->
     <div class="mb-4 flex flex-wrap items-center gap-3">
         <div class="relative flex-1 min-w-[240px]">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">🔍</span>
-            <input id="q" type="search" placeholder="Cari produk (telur, air, beras, indomie) atau nama toko..."
-                   class="w-full rounded-xl border-2 border-[#2C3E50]/15 bg-white pl-10 pr-4 py-2.5 text-sm text-[#2C3E50] placeholder-gray-400 focus:border-[#E74C3C] focus:outline-none shadow-sm transition-colors">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+            </span>
+            <input id="q" type="search" value="{{ request('q') }}" placeholder="Cari produk (telur, air, beras, dll) atau nama toko..."
+                   class="w-full rounded-xl border-2 border-[#2C3E50]/15 bg-white pl-10 pr-4 py-2 text-sm text-[#2C3E50] placeholder-gray-400 focus:border-[#E74C3C] focus:outline-none shadow-sm transition-colors">
         </div>
-        <button id="loc" type="button" class="rounded-xl border-2 border-[#2C3E50]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[#2C3E50] hover:border-[#E74C3C] hover:text-[#E74C3C] flex items-center gap-2 shadow-sm transition-colors cursor-pointer">
-            <span>📍</span> <span>Lokasi Saya</span>
+        <button id="loc" type="button" class="rounded-xl border-2 border-[#2C3E50]/15 bg-white px-4 py-2 text-sm font-semibold text-[#2C3E50] hover:border-[#E74C3C] hover:text-[#E74C3C] flex items-center gap-2 shadow-sm transition-colors cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C]">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+            </svg>
+            <span>Lokasi Saya</span>
         </button>
     </div>
 
@@ -49,12 +63,16 @@
 
     <div class="mb-4 flex items-center justify-between gap-3">
         <h2 id="count" aria-live="polite" class="text-lg font-extrabold text-[#2C3E50]"></h2>
+        <!-- Toggle Daftar/Peta Mobile sesuai showcase.html -->
+        <div class="seg flex overflow-hidden rounded-lg border-2 border-[#2C3E50]/15 bg-white lg:hidden" role="group" aria-label="Tampilan">
+            <button type="button" data-v="list" id="btnViewList" class="px-4 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer">Daftar</button>
+            <button type="button" data-v="map" id="btnViewMap" class="px-4 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer">Peta</button>
+        </div>
     </div>
 
     <div class="gap-4 lg:grid lg:grid-cols-[1fr_360px] lg:items-start">
         <div id="list" class="grid gap-3 pb-24"></div>
-        <aside class="rounded-2xl border border-[#2C3E50]/10 bg-white p-3 shadow-sm lg:sticky lg:top-6">
-            <p class="text-xs font-bold text-[#2C3E50] mb-2 px-1">🗺️ Radar Lokasi Toko Sekitar Kamu</p>
+        <aside id="mapAside" class="hidden rounded-2xl border border-[#2C3E50]/10 bg-white p-3 shadow-sm lg:sticky lg:top-6 lg:block">
             <svg id="map" viewBox="0 0 360 340" class="block h-auto w-full" role="img" aria-label="Peta lokasi toko"></svg>
         </aside>
     </div>
@@ -64,7 +82,7 @@
 <!-- ===== BAR BANDINGKAN ===== -->
 <div id="cmpbar" class="fixed inset-x-0 bottom-0 z-20 flex translate-y-full items-center justify-center gap-3 bg-[#2C3E50] px-4 py-3 text-white transition-transform shadow-lg">
     <span id="cmpn" class="font-bold text-sm"></span>
-    <button id="cmpgo" type="button" class="rounded-lg bg-[#E74C3C] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40 hover:opacity-90 cursor-pointer">Bandingkan Harga</button>
+    <button id="cmpgo" type="button" class="rounded-lg bg-[#E74C3C] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40 hover:opacity-90 cursor-pointer">Bandingkan</button>
     <button id="cmpclr" type="button" class="rounded-lg border border-white/30 px-3 py-1.5 text-sm hover:bg-white/10 cursor-pointer">Hapus</button>
 </div>
 
@@ -77,6 +95,15 @@
     <div id="ctable" class="overflow-x-auto px-5 pb-5 pt-3"></div>
 </dialog>
 
+<!-- ===== DIALOG DETAIL TOKO ===== -->
+<dialog id="storeDlg" class="w-[calc(100%-24px)] max-w-md rounded-2xl bg-white p-0 text-[#2C3E50] backdrop:bg-black/50 shadow-2xl">
+    <div class="flex items-center justify-between border-b border-[#2C3E50]/10 px-5 py-4 bg-[#2C3E50] rounded-t-2xl">
+        <h2 id="storeDlgTitle" class="text-base font-bold text-white">Informasi Toko</h2>
+        <button id="storeDlgClose" type="button" class="rounded-lg border border-white/30 px-3 py-1 text-xs text-white hover:bg-white/10 cursor-pointer">Tutup</button>
+    </div>
+    <div id="storeDlgBody" class="p-5 text-xs space-y-3"></div>
+</dialog>
+
 <div id="toast" hidden class="fixed left-1/2 top-20 z-30 max-w-[90%] -translate-x-1/2 rounded-xl bg-[#2C3E50] px-4 py-2.5 text-xs font-semibold text-white shadow-xl"></div>
 @endsection
 
@@ -85,11 +112,17 @@
 const DATA = @json($showcaseData);
 const RESERVASI_BASE_URL = @json(route('konsumen.reservasi'));
 const ULASAN_URL = @json(route('konsumen.ulasan'));
-const LOKASI_ICON = @json(asset('images/lokasi.jpeg'));
 
-let S = { q: "", radius: 0, cat: "", sort: "dist", onlyStock: false, onlyOpen: false, cmp: [] };
+const SVG_BOX = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-8 h-8 text-slate-400"><path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" /></svg>';
+const SVG_CHECK = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5 inline"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>';
+const SVG_STAR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-amber-500 inline"><path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" /></svg>';
+const SVG_PIN = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline text-[#2C3E50]/70"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" /></svg>';
+const SVG_WARN = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 inline text-amber-600"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>';
+const SVG_SEARCH = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-10 h-10 mx-auto text-slate-400"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>';
 
 const $ = (i) => document.getElementById(i);
+let S = { q: $("q") ? $("q").value : "", radius: 0, cat: "", sort: "dist", onlyStock: false, onlyOpen: false, cmp: [] };
+
 const rp = (n) => "Rp " + Number(n).toLocaleString("id-ID");
 const km = (m) => m < 1000 ? m + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
 const stk = (n) => {
@@ -132,7 +165,7 @@ function imgTag(d) {
     if (d.img) {
         return '<img src="' + d.img + '" alt="' + d.name + '" class="h-full w-full object-contain rounded-xl p-1">';
     }
-    return '<div class="h-full w-full flex items-center justify-center text-3xl">📦</div>';
+    return '<div class="h-full w-full flex items-center justify-center">' + SVG_BOX + '</div>';
 }
 
 function card(d) {
@@ -147,23 +180,24 @@ function card(d) {
             '</div>' +
             '<div class="flex flex-wrap items-center gap-x-3 text-xs text-[#2C3E50]/70 mt-1">' +
                 '<span class="font-bold text-[#2C3E50]">' + d.store + '</span>' +
-                (d.ver ? '<span class="font-bold text-[#E74C3C]">✔ Terverifikasi</span>' : '') +
-                '<span>⭐ ' + Number(d.rate).toFixed(1) + '</span>' +
+                (d.ver ? '<span class="font-bold text-[#E74C3C] inline-flex items-center gap-1">' + SVG_CHECK + '<span>Terverifikasi</span></span>' : '') +
+                '<span class="inline-flex items-center gap-1 font-semibold">' + SVG_STAR + '<span>' + Number(d.rate).toFixed(1) + '</span></span>' +
             '</div>' +
             '<div class="text-xs text-[#2C3E50]/60 mt-1 flex items-center gap-2">' +
-                '<img src="' + LOKASI_ICON + '" alt="loc" class="w-3.5 h-3.5 object-contain opacity-75 inline" onerror="this.style.display=\'none\'">' +
-                '<span class="font-bold text-[#2C3E50]">' + km(d.dist) + '</span>' +
-                (d.open ? '<span class="text-emerald-600 font-bold">● Buka</span>' : '<span class="text-red-500 font-bold">● Tutup</span>') +
+                '<span class="inline-flex items-center gap-1 font-bold text-[#2C3E50]">' + SVG_PIN + '<span>' + km(d.dist) + '</span></span>' +
+                (d.open
+                    ? '<span class="inline-flex items-center gap-1 text-emerald-600 font-bold"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Buka</span></span>'
+                    : '<span class="inline-flex items-center gap-1 text-red-500 font-bold"><span class="w-2 h-2 rounded-full bg-red-500"></span><span>Tutup</span></span>') +
             '</div>' +
             '<div class="mt-2 flex items-center gap-3">' +
                 '<span class="text-lg font-extrabold text-[#2C3E50]">' + rp(d.price) + '</span>' +
                 '<span class="rounded-md px-2 py-0.5 text-xs font-bold ' + s[1] + '">' + s[0] + '</span>' +
             '</div>' +
-            (d.rep > 0 ? '<p class="mt-1 text-xs text-amber-700 font-semibold">⚠️ ' + d.rep + ' laporan stok kosong dari komunitas</p>' : '') +
+            (d.rep > 0 ? '<p class="mt-1 text-xs text-amber-700 font-semibold flex items-center gap-1">' + SVG_WARN + '<span>' + d.rep + ' laporan stok tidak akurat</span></p>' : '') +
             '<div class="mt-3 flex flex-wrap gap-2">' +
-                '<a href="' + ULASAN_URL + '" class="' + BTN + '">Ulasan Toko</a>' +
-                '<button type="button" data-a="cmp" data-id="' + d.id + '" class="' + BTN + (on ? ' !border-[#E74C3C] !text-[#E74C3C]' : '') + '">' + (on ? '✓ Dibandingkan' : 'Bandingkan') + '</button>' +
-                '<button type="button" data-a="res" data-id="' + d.id + '" class="' + BTN_PRI + '"' + (d.stock === 0 || !d.open ? ' disabled' : '') + '>🔒 Reservasi Barang</button>' +
+                '<button type="button" data-a="store" data-id="' + d.id + '" class="' + BTN + '">Lihat toko</button>' +
+                '<button type="button" data-a="cmp" data-id="' + d.id + '" class="' + BTN + (on ? ' !border-[#E74C3C] !text-[#E74C3C]' : '') + '">' + (on ? 'Dibandingkan' : 'Bandingkan') + '</button>' +
+                '<button type="button" data-a="res" data-id="' + d.id + '" class="' + BTN_PRI + '"' + (d.stock === 0 || !d.open ? ' disabled' : '') + '>Reservasi</button>' +
             '</div>' +
         '</div></article>';
 }
@@ -210,17 +244,17 @@ function render() {
     const r = result();
     const subInfo = [];
     if (S.q) subInfo.push('"' + S.q + '"');
-    if (S.radius) subInfo.push('radius ≤ ' + km(S.radius));
+    if (S.radius) subInfo.push('radius maksimal ' + km(S.radius));
     else subInfo.push('semua jarak');
     if (S.cat) subInfo.push(S.cat);
 
     $("count").textContent = r.length
-        ? "Menampilkan " + r.length + " produk (" + subInfo.join(" • ") + ")"
-        : "Tidak ada produk (" + subInfo.join(" • ") + ")";
+        ? "Menampilkan " + r.length + " produk (" + subInfo.join(" - ") + ")"
+        : "Tidak ada produk (" + subInfo.join(" - ") + ")";
 
     $("list").innerHTML = r.length ? r.map(card).join("") :
         '<div class="rounded-2xl border-2 border-dashed border-[#2C3E50]/15 bg-white p-8 text-center">' +
-        '<div class="text-4xl mb-2">🔍</div>' +
+        '<div class="mb-2">' + SVG_SEARCH + '</div>' +
         '<h3 class="mb-1 text-base font-bold text-[#2C3E50]">Tidak ada barang dalam filter ini</h3>' +
         '<p class="mb-3 text-xs text-[#2C3E50]/60">Perbesar radius atau hapus filter kata kunci.</p>' +
         '<button type="button" id="widen" class="' + BTN_PRI + '">Tampilkan Semua Produk & Jarak</button></div>';
@@ -245,13 +279,29 @@ function compare() {
         items.map((d) => '<th scope="col" class="' + TD + 'text-left font-bold text-[#2C3E50]">' +
             (d.img ? '<img src="' + d.img + '" alt="' + d.name + '" class="w-10 h-10 object-contain mb-1 rounded">' : '') +
             d.name + '<div class="text-[11px] font-normal text-gray-500">' + d.store + '</div></th>').join("") + '</tr>' +
-        row("Harga", (d) => '<td class="' + TD + (d.price === minP ? BEST : '') + '">' + rp(d.price) + (d.price === minP ? ' 🏷️ termurah' : '') + '</td>') +
-        row("Jarak", (d) => '<td class="' + TD + (d.dist === minD ? BEST : '') + '">' + km(d.dist) + (d.dist === minD ? ' · terdekat' : '') + '</td>') +
+        row("Harga", (d) => '<td class="' + TD + (d.price === minP ? BEST : '') + '">' + rp(d.price) + (d.price === minP ? ' (Termurah)' : '') + '</td>') +
+        row("Jarak", (d) => '<td class="' + TD + (d.dist === minD ? BEST : '') + '">' + km(d.dist) + (d.dist === minD ? ' (Terdekat)' : '') + '</td>') +
         row("Stok", (d) => { const s = stk(d.stock); return '<td class="' + TD + '"><span class="rounded-md px-2 py-0.5 text-xs font-bold ' + s[1] + '">' + s[0] + '</span></td>'; }) +
-        row("Rating", (d) => '<td class="' + TD + (d.rate === maxR ? BEST : '') + '">⭐ ' + Number(d.rate).toFixed(1) + '</td>') +
+        row("Rating", (d) => '<td class="' + TD + (d.rate === maxR ? BEST : '') + '"><span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.rate).toFixed(1) + '</span></span></td>') +
         row("Aksi", (d) => '<td class="' + TD + '"><button type="button" data-a="res" data-id="' + d.id + '" class="' + BTN_PRI + '"' + (d.stock === 0 ? ' disabled' : '') + '>Reservasi</button></td>') +
         '</table>';
     $("dlg").showModal();
+}
+
+function showStoreModal(d) {
+    $("storeDlgTitle").textContent = d.store;
+    $("storeDlgBody").innerHTML =
+        '<div class="p-3.5 bg-[#F5F5F5] rounded-xl space-y-1.5">' +
+            '<p class="font-bold text-[#2C3E50] text-sm">' + d.store + '</p>' +
+            '<p class="text-gray-600">Alamat & Koordinat: ' + (d.address || 'Sekitar Kampus') + '</p>' +
+            '<p class="text-gray-600">Jarak: <b>' + km(d.dist) + '</b> &bull; Rating: <b>' + Number(d.rate).toFixed(1) + ' / 5.0</b></p>' +
+            '<p class="font-bold ' + (d.open ? 'text-emerald-700' : 'text-red-600') + '">Status Saat Ini: ' + (d.open ? 'Sedang Buka' : 'Sedang Tutup') + '</p>' +
+        '</div>' +
+        '<div class="flex gap-2 pt-1">' +
+            '<a href="' + ULASAN_URL + '?store_id=' + d.store_id + '" class="flex-1 py-2.5 rounded-xl bg-[#2C3E50] text-white font-bold text-center">Lihat Ulasan Toko</a>' +
+            '<a href="' + RESERVASI_BASE_URL + '?product_id=' + d.id + '" class="flex-1 py-2.5 rounded-xl bg-[#E74C3C] text-white font-bold text-center">Reservasi Produk Ini</a>' +
+        '</div>';
+    $("storeDlg").showModal();
 }
 
 const CHIP = "rounded-full border-2 border-[#2C3E50]/15 bg-white px-3 py-1 text-xs font-bold text-[#2C3E50] hover:border-[#E74C3C] hover:text-[#E74C3C] transition-colors cursor-pointer";
@@ -287,7 +337,22 @@ $("cat").onchange = (e) => { S.cat = e.target.value; render(); };
 $("sort").onchange = (e) => { S.sort = e.target.value; render(); };
 $("onlyStock").onchange = (e) => { S.onlyStock = e.target.checked; render(); };
 $("onlyOpen").onchange = (e) => { S.onlyOpen = e.target.checked; render(); };
-$("loc").onclick = () => toast("📍 Lokasi GPS aktif: Diurutkan dari titik kos sekitar Telkom University");
+$("loc").onclick = () => toast("Lokasi GPS aktif: Radius diurutkan dari titik lokasi kos Anda saat ini.");
+
+const segEl = document.querySelector(".seg");
+if (segEl) {
+    segEl.onclick = (e) => {
+        const b = e.target.closest("[data-v]");
+        if (!b) return;
+        $("showcaseRoot").dataset.view = b.dataset.v;
+        $("btnViewList").className = b.dataset.v === 'list'
+            ? "px-4 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
+            : "px-4 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
+        $("btnViewMap").className = b.dataset.v === 'map'
+            ? "px-4 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
+            : "px-4 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
+    };
+}
 
 $("list").onclick = (e) => {
     if (e.target.id === "widen") {
@@ -299,12 +364,16 @@ $("list").onclick = (e) => {
     const b = e.target.closest("[data-a]");
     if (!b) return;
     const id = +b.dataset.id;
+    const d = DATA.find((x) => x.id === id);
     if (b.dataset.a === "cmp") {
         const i = S.cmp.indexOf(id);
         if (i > -1) S.cmp.splice(i, 1);
         else if (S.cmp.length < 3) S.cmp.push(id);
-        else toast("Maksimal 3 barang untuk dibandingkan");
+        else toast("Maksimal 3 barang untuk dibandingkan.");
         render();
+    }
+    if (b.dataset.a === "store" && d) {
+        showStoreModal(d);
     }
     if (b.dataset.a === "res") {
         window.location.href = RESERVASI_BASE_URL + "?product_id=" + id;
@@ -318,6 +387,7 @@ $("ctable").onclick = (e) => {
 $("cmpgo").onclick = compare;
 $("cmpclr").onclick = () => { S.cmp = []; render(); };
 $("dclose").onclick = () => $("dlg").close();
+$("storeDlgClose").onclick = () => $("storeDlg").close();
 
 render();
 </script>

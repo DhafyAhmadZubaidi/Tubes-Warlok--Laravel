@@ -11,14 +11,17 @@
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Inventaris Toko & Master Data Produk</h2>
             <p class="text-sm text-gray-500">Kelola varian, harga, stok barang, fitur quick-toggle status, dan peringatan stok menipis untuk <b>{{ $store->nama_toko }}</b>.</p>
         </div>
-        <button type="button" onclick="resetFormProduk()" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold rounded-xl cursor-pointer transition shrink-0">
-            + Mode Tambah Barang Baru
+        <button type="button" onclick="resetFormProduk()" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold rounded-xl cursor-pointer transition shrink-0 inline-flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Tambah Barang Baru</span>
         </button>
     </div>
 
     <!-- Form Tambah / Update Stok Cepat -->
     <div class="bg-white p-6 rounded-2xl border border-gray-200">
-        <h3 id="judulFormProduk" class="text-base font-extrabold text-[#2C3E50] mb-4">Form Tambah Barang Kios Baru</h3>
+        <h3 id="judulFormProduk" class="text-base font-extrabold text-[#2C3E50] mb-4">Form Tambah / Update Barang Kios</h3>
 
         <form action="{{ route('merchant.inventaris.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             @csrf
@@ -80,7 +83,7 @@
             <div>
                 <label class="block font-bold mb-1">Gambar Katalog</label>
                 <select name="gambar" id="f_gambar" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none">
-                    <option value="">Tanpa Gambar (Ikon 📦)</option>
+                    <option value="">Tanpa Gambar (Default)</option>
                     <option value="indomie goreng cabe ijo.jpeg">Indomie Goreng</option>
                     <option value="indomie soto.jpeg">Indomie Soto</option>
                     <option value="beras.jpeg">Beras Karung</option>
@@ -95,7 +98,7 @@
                     Batal Edit
                 </button>
                 <button type="submit" id="btnSubmitProduk" class="px-6 py-2.5 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition">
-                    💾 Simpan Stok ke Inventaris
+                    Simpan Stok ke Inventaris
                 </button>
             </div>
         </form>
@@ -123,7 +126,7 @@
                             <td class="py-3.5 px-2 font-mono font-semibold">{{ $p->sku }}</td>
                             <td class="py-3.5 px-2">
                                 <p class="font-bold text-[#2C3E50]">{{ $p->nama_produk }}</p>
-                                <p class="text-[11px] text-gray-400">{{ $p->kategori }} • {{ $p->satuan }}</p>
+                                <p class="text-[11px] text-gray-400">{{ $p->kategori }} &bull; {{ $p->satuan }}</p>
                             </td>
                             <td class="py-3.5 px-2 font-bold">Rp {{ number_format($p->harga, 0, ',', '.') }}</td>
                             <td class="py-3.5 px-2 font-bold {{ $p->stok == 0 ? 'text-gray-400' : ($p->stok <= $p->stok_minimum ? 'text-[#E74C3C]' : 'text-[#2C3E50]') }}">
@@ -131,11 +134,20 @@
                             </td>
                             <td class="py-3.5 px-2">
                                 @if($p->stok == 0)
-                                    <span class="bg-gray-200 text-gray-700 font-bold px-2.5 py-1 rounded">✖ Stok Habis</span>
+                                    <span class="inline-flex items-center gap-1 bg-gray-200 text-gray-700 font-bold px-2.5 py-1 rounded">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-gray-600"></span>
+                                        <span>Stok Habis</span>
+                                    </span>
                                 @elseif($p->stok <= $p->stok_minimum)
-                                    <span class="bg-red-100 text-[#E74C3C] font-bold px-2.5 py-1 rounded">⚠️ Stok Menipis</span>
+                                    <span class="inline-flex items-center gap-1 bg-red-100 text-[#E74C3C] font-bold px-2.5 py-1 rounded">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#E74C3C]"></span>
+                                        <span>Stok Menipis</span>
+                                    </span>
                                 @else
-                                    <span class="bg-green-100 text-green-700 font-bold px-2.5 py-1 rounded">✔ Stok Aman</span>
+                                    <span class="inline-flex items-center gap-1 bg-green-100 text-green-700 font-bold px-2.5 py-1 rounded">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>
+                                        <span>Stok Aman</span>
+                                    </span>
                                 @endif
                             </td>
                             <td class="py-3.5 px-2">
@@ -192,13 +204,13 @@ function isiFormEdit(p) {
     document.getElementById('f_stok').value = p.stok || 0;
     document.getElementById('f_min').value = p.stok_minimum || 5;
     document.getElementById('f_gambar').value = p.gambar || '';
-    document.getElementById('btnSubmitProduk').textContent = '✔ Perbarui Data Produk';
+    document.getElementById('btnSubmitProduk').textContent = 'Perbarui Data Produk';
     document.getElementById('btnBatalEdit').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function resetFormProduk() {
-    document.getElementById('judulFormProduk').textContent = 'Form Tambah Barang Kios Baru';
+    document.getElementById('judulFormProduk').textContent = 'Form Tambah / Update Barang Kios';
     document.getElementById('f_product_id').value = '';
     document.getElementById('f_sku').value = '';
     document.getElementById('f_nama').value = '';
@@ -206,7 +218,7 @@ function resetFormProduk() {
     document.getElementById('f_stok').value = 25;
     document.getElementById('f_min').value = 5;
     document.getElementById('f_gambar').value = '';
-    document.getElementById('btnSubmitProduk').textContent = '💾 Simpan Stok ke Inventaris';
+    document.getElementById('btnSubmitProduk').textContent = 'Simpan Stok ke Inventaris';
     document.getElementById('btnBatalEdit').classList.add('hidden');
 }
 </script>

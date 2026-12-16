@@ -12,12 +12,11 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Pemisahan route berdasarkan peran pengguna:
 | 1. Guest & Auth : Login, Registrasi (khusus Konsumen & Merchant), Logout
-| 2. Admin        : Verifikasi akun pendaftaran Merchant & Konsumen
-| 3. Konsumen     : Dashboard, Showcase, Reservasi Barang, Ulasan Komunitas
-| 4. Merchant     : Dashboard, Kelola Inventaris, Review Ulasan Konsumen Toko
+| 2. Admin        : Dashboard Sistem & Verifikasi Akun/Toko (Merchant & Konsumen)
+| 3. Konsumen     : Dashboard, Showcase & Radius, Reservasi, Ulasan, Profil
+| 4. Merchant     : Dashboard, Inventaris, Reservasi Masuk, Review Ulasan Toko, Profil Toko
 */
 
-// Redirect halaman utama sesuai status autentikasi & role user
 Route::get('/', [AuthController::class, 'home'])->name('home');
 
 // ================= AUTENTIKASI (LOGIN, REGISTER, LOGOUT) =================
@@ -39,7 +38,8 @@ Route::prefix('admin')
     ->name('admin.')
     ->middleware(['auth', 'role:admin'])
     ->group(function () {
-        Route::get('/', fn () => redirect()->route('admin.verifikasi'));
+        Route::get('/', fn () => redirect()->route('admin.dashboard'));
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::get('/verifikasi', [AdminController::class, 'verifikasi'])->name('verifikasi');
         Route::patch('/verifikasi/{user}/approve', [AdminController::class, 'approve'])->name('verifikasi.approve');
         Route::patch('/verifikasi/{user}/reject', [AdminController::class, 'reject'])->name('verifikasi.reject');
@@ -62,6 +62,9 @@ Route::prefix('konsumen')
         Route::get('/ulasan', [KonsumenController::class, 'ulasan'])->name('ulasan');
         Route::post('/ulasan', [KonsumenController::class, 'storeUlasan'])->name('ulasan.store');
         Route::post('/ulasan/produk/{product}/vote', [KonsumenController::class, 'voteProduk'])->name('ulasan.vote');
+
+        Route::get('/profil', [KonsumenController::class, 'profil'])->name('profil');
+        Route::put('/profil', [KonsumenController::class, 'updateProfil'])->name('profil.update');
     });
 
 // ================= ROUTE KHUSUS MERCHANT =================
@@ -72,14 +75,19 @@ Route::prefix('merchant')
         Route::get('/', fn () => redirect()->route('merchant.dashboard'));
         Route::get('/dashboard', [MerchantController::class, 'dashboard'])->name('dashboard');
         Route::patch('/toko/toggle-buka', [MerchantController::class, 'toggleBuka'])->name('toko.toggle');
-        Route::patch('/reservasi/{reservation}/status', [MerchantController::class, 'updateReservasi'])->name('reservasi.update');
 
         Route::get('/inventaris', [MerchantController::class, 'inventaris'])->name('inventaris');
         Route::post('/inventaris', [MerchantController::class, 'storeProduk'])->name('inventaris.store');
         Route::patch('/inventaris/{product}/toggle', [MerchantController::class, 'toggleProduk'])->name('inventaris.toggle');
         Route::delete('/inventaris/{product}', [MerchantController::class, 'destroyProduk'])->name('inventaris.destroy');
 
+        Route::get('/reservasi', [MerchantController::class, 'reservasi'])->name('reservasi');
+        Route::patch('/reservasi/{reservation}/status', [MerchantController::class, 'updateReservasi'])->name('reservasi.update');
+
         // Merchant hanya bisa me-review & menanggapi ulasan konsumen terhadap tokonya sendiri
         Route::get('/ulasan', [MerchantController::class, 'ulasan'])->name('ulasan');
         Route::patch('/ulasan/{review}/balas', [MerchantController::class, 'balasUlasan'])->name('ulasan.balas');
+
+        Route::get('/profil', [MerchantController::class, 'profil'])->name('profil');
+        Route::put('/profil', [MerchantController::class, 'updateProfil'])->name('profil.update');
     });

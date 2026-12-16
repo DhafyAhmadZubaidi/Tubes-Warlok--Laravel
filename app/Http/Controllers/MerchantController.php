@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MerchantController extends Controller
@@ -83,7 +84,8 @@ class MerchantController extends Controller
             'stokUrgent',
             'produkValidasi',
             'ulasanTerbaru',
-            'skorAkurasi'
+            'skorAkurasi',
+            'totalVotes'
         ));
     }
 
@@ -94,6 +96,31 @@ class MerchantController extends Controller
 
         $status = $store->is_buka ? 'BUKA' : 'TUTUP';
         return back()->with('success', "Status operasional {$store->nama_toko} diubah menjadi {$status}.");
+    }
+
+    public function reservasi(Request $request): View
+    {
+        $store = $this->currentStore();
+        $filterStatus = $request->query('status', 'all');
+
+        $query = Reservation::with(['user', 'product'])
+            ->where('store_id', $store->id)
+            ->orderByRaw("FIELD(status, 'pending', 'ready', 'completed', 'rejected', 'cancelled')")
+            ->latest();
+
+        if (in_array($filterStatus, ['pending', 'ready', 'completed', 'rejected', 'cancelled'], true)) {
+            $query->where('status', $filterStatus);
+        }
+
+        $reservations = $query->get();
+
+        $counts = [
+            'pending' => Reservation::where('store_id', $store->id)->where('status', 'pending')->count(),
+            'ready' => Reservation::where('store_id', $store->id)->where('status', 'ready')->count(),
+            'completed' => Reservation::where('store_id', $store->id)->where('status', 'completed')->count(),
+        ];
+
+        return view('merchant.reservasi', compact('store', 'reservations', 'filterStatus', 'counts'));
     }
 
     public function updateReservasi(Request $request, Reservation $reservation): RedirectResponse
@@ -110,18 +137,18 @@ class MerchantController extends Controller
 
         if ($validated['aksi'] === 'terima' && $reservation->status === 'pending') {
             $reservation->update(['status' => 'ready']);
-            return back()->with('success', "Reservasi {$reservation->kode_reservasi} diterima dan siap diambil konsumen!");
+            return back()->with('success', "Reservasi {$reservation->kode_reservasi} diterima dan stok dikunci untuk pembeli.");
         }
 
         if ($validated['aksi'] === 'selesai' && in_array($reservation->status, ['pending', 'ready'], true)) {
             $reservation->update(['status' => 'completed']);
-            return back()->with('success', "Reservasi {$reservation->kode_reservasi} selesai diambil & dibayar!");
+            return back()->with('success', "Pesanan {$reservation->kode_reservasi} selesai diambil dan dibayar di lokasi.");
         }
 
         if ($validated['aksi'] === 'tolak' && in_array($reservation->status, ['pending', 'ready'], true)) {
             $reservation->product?->increment('stok', $reservation->jumlah);
             $reservation->update(['status' => 'rejected']);
-            return back()->with('success', "Reservasi {$reservation->kode_reservasi} ditolak dan stok dikembalikan.");
+            return back()->with('success', "Reservasi {$reservation->kode_reservasi} ditolak dan stok telah dikembalikan.");
         }
 
         return back();
@@ -162,12 +189,12 @@ class MerchantController extends Controller
                 'stok' => $validated['stok'],
                 'stok_minimum' => $validated['stok_minimum'] ?? $product->stok_minimum,
                 'gambar' => $validated['gambar'] ?: $product->gambar,
-                'is_aktif' => $validated['stok'] > 0 ? true : false,
+                'is_aktif' => $validated['stok'] > 0,
             ]);
 
             return redirect()
                 ->route('merchant.inventaris')
-                ->with('success', "Produk {$product->nama_produk} berhasil diperbarui!");
+                ->with('success', "Produk {$product->nama_produk} berhasil diperbarui.");
         }
 
         $sku = ! empty($validated['sku'])
@@ -189,7 +216,7 @@ class MerchantController extends Controller
 
         return redirect()
             ->route('merchant.inventaris')
-            ->with('success', 'Produk baru berhasil ditambahkan ke inventaris toko!');
+            ->with('success', 'Produk baru berhasil ditambahkan ke inventaris toko.');
     }
 
     public function toggleProduk(Product $product): RedirectResponse
@@ -262,5 +289,46 @@ class MerchantController extends Controller
         ]);
 
         return back()->with('success', 'Tanggapan toko atas ulasan konsumen berhasil disimpan.');
+    }
+
+    public function profil(): View
+    {
+        $user = Auth::user();
+        $store = $this->currentStore();
+
+        return view('merchant.profil', compact('user', 'store'));
+    }
+
+    public function updateProfil(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        $store = $this->currentStore();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'nama_toko' => ['required', 'string', 'max:255'],
+            'alamat_koordinat' => ['required', 'string', 'max:255'],
+            'nomor_legalitas' => ['required', 'string', 'max:100'],
+            'jarak_meter' => ['required', 'integer', 'min:10', 'max:10000'],
+            'target_bulanan' => ['required', 'integer', 'min:100000'],
+        ]);
+
+        $user->update([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'alamat' => $validated['alamat_koordinat'],
+            'no_identitas' => $validated['nomor_legalitas'],
+        ]);
+
+        $store->update([
+            'nama_toko' => $validated['nama_toko'],
+            'alamat_koordinat' => $validated['alamat_koordinat'],
+            'nomor_legalitas' => $validated['nomor_legalitas'],
+            'jarak_meter' => $validated['jarak_meter'],
+            'target_bulanan' => $validated['target_bulanan'],
+        ]);
+
+        return back()->with('success', 'Data profil pemilik dan informasi toko fisik berhasil diperbarui.');
     }
 }
