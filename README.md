@@ -19,11 +19,13 @@ Aplikasi berbasis **Laravel 12** dan **Tailwind CSS** untuk pencarian stok warun
 
 ## Akun Default (Seeder)
 
-| Role | Username | Password | Status |
+| Role | Username | Password | Status / Toko |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` | Aktif |
-| **Merchant** | `busiti` | `password123` | Aktif (Warung Bu Siti) |
-| **Konsumen** | `rakha` | `password123` | Aktif |
+| **Admin** | `admin` | `WarlokPro123` | Aktif |
+| **Konsumen** | `Dhafy` | `12345678` | Aktif |
+| **Merchant 1** | `warungberkah` | `12345678` | Aktif (Warung Berkah Bojongsoang) |
+| **Merchant 2** | `kiosmajujaya` | `12345678` | Aktif (Kios Maju Jaya) |
+| **Merchant 3** | `sembakomandiri` | `12345678` | Aktif (Toko Sembako Mandiri) |
 
 ## Cara Instalasi & Menjalankan
 

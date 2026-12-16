@@ -37,8 +37,9 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('username', $validated['username'])
-            ->orWhere('email', $validated['username'])
+        $loginInput = trim($validated['username']);
+        $user = User::whereRaw('LOWER(username) = ?', [strtolower($loginInput)])
+            ->orWhereRaw('LOWER(email) = ?', [strtolower($loginInput)])
             ->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
