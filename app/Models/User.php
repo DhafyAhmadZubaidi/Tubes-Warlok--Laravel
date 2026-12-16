@@ -49,6 +49,11 @@ class User extends Authenticatable
         return $this->hasMany(Reservation::class);
     }
 
+    public function cartItems(): HasMany
+    {
+        return $this->hasMany(CartItem::class);
+    }
+
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);

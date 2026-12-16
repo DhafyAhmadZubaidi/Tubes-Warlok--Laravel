@@ -17,6 +17,7 @@ USE `warlok_tubes`;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Hapus data admin & konsumen lama terlebih dahulu jika tabel users sudah ada
+DROP TABLE IF EXISTS `cart_items`;
 DROP TABLE IF EXISTS `reviews`;
 DROP TABLE IF EXISTS `reservations`;
 DROP TABLE IF EXISTS `products`;
@@ -165,6 +166,23 @@ CREATE TABLE `reviews` (
   KEY `reviews_store_id_foreign` (`store_id`),
   CONSTRAINT `reviews_store_id_foreign` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE,
   CONSTRAINT `reviews_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `cart_items` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) UNSIGNED NOT NULL,
+  `store_id` bigint(20) UNSIGNED NOT NULL,
+  `product_id` bigint(20) UNSIGNED NOT NULL,
+  `jumlah` int(10) UNSIGNED NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `cart_items_user_id_product_id_unique` (`user_id`,`product_id`),
+  KEY `cart_items_store_id_foreign` (`store_id`),
+  KEY `cart_items_product_id_foreign` (`product_id`),
+  CONSTRAINT `cart_items_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `cart_items_store_id_foreign` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `cart_items_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `migrations` (

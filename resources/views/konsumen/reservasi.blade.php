@@ -1,200 +1,323 @@
 @extends('layouts.app')
 
-@section('title', 'WarLok — Reservasi Barang (Hold Stok)')
+@section('title', 'WarLok — Keranjang & Pembelian Reservasi Barang')
 
 @section('content')
-@php
-    $storesJson = $stores->map(fn ($s) => [
-        'id' => $s->id,
-        'nama_toko' => $s->nama_toko,
-        'jarak_meter' => $s->jarak_meter,
-        'products' => $s->products->map(fn ($p) => [
-            'id' => $p->id,
-            'nama_produk' => $p->nama_produk,
-            'harga' => $p->harga,
-            'stok' => $p->stok,
-        ])->values(),
-    ])->values();
-@endphp
-
 <section class="space-y-6">
 
-    <!-- Header Mengacu pada reservasi.html -->
+    <!-- Header Keranjang & Reservasi -->
     <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-extrabold text-[#2C3E50]">Reservasi Barang (Hold Stok Ambil di Tempat)</h2>
-            <p class="text-sm text-gray-500">Konsumen dapat mengunci (hold) kuota stok barang sementara sebelum pengambilan fisik dan pembayaran langsung di lokasi.</p>
+            <h2 class="text-2xl font-extrabold text-[#2C3E50]">Keranjang Reservasi & Pembelian Warung Lokal</h2>
+            <p class="text-sm text-gray-500">Barang yang Anda pilih dari Showcase tersimpan di sini. Selesaikan checkout untuk mengunci stok sebelum diambil dan dibayar di warung.</p>
         </div>
-        <div class="bg-[#2C3E50] text-white px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#ff8a7e]">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        <a href="{{ route('konsumen.showcase') }}" class="px-4 py-2.5 bg-[#2C3E50] hover:bg-slate-700 text-white rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            <span>Batas Waktu Hold Aktif:</span>
-            <span class="text-[#E74C3C] bg-white px-2 py-0.5 rounded">30 Menit</span>
-        </div>
+            <span>Tambah Barang dari Showcase</span>
+        </a>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
-
-        <!-- Form Booking / Hold Barang Sementara (Sesuai reservasi.html) -->
-        <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4 h-fit">
-            <h3 class="text-base font-extrabold text-[#2C3E50]">Form Hold Barang Sementara</h3>
-
-            <form action="{{ route('konsumen.reservasi.store') }}" method="POST" class="space-y-3.5">
-                @csrf
-                <div>
-                    <label class="block font-bold mb-1">Nama Konsumen (Mahasiswa)</label>
-                    <input type="text" value="{{ auth()->user()->name }} ({{ auth()->user()->alamat ?? 'Konsumen' }})" readonly
-                           class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl text-gray-700 font-semibold" />
-                </div>
-
-                <div>
-                    <label class="block font-bold mb-1">Pilih Toko Tujuan</label>
-                    <select id="selectTokoTujuan" onchange="muatProdukToko()" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none">
-                        @foreach($stores as $store)
-                            @if($store->products->count() > 0)
-                                <option value="{{ $store->id }}" {{ ($selectedProduct && $selectedProduct->store_id === $store->id) ? 'selected' : '' }}>
-                                    {{ $store->nama_toko }} (Radius {{ $store->jarak_meter }}m)
-                                </option>
-                            @endif
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block font-bold mb-1">Pilih Barang yang Di-Hold</label>
-                    <select id="selectBarangHold" name="product_id" required class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none">
-                    </select>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1">Jumlah Barang</label>
-                        <input type="number" name="jumlah" value="{{ old('jumlah', 2) }}" min="1" max="50" required
-                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Durasi Hold</label>
-                        <select name="durasi_menit" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none">
-                            <option value="15">15 Menit</option>
-                            <option value="30" selected>30 Menit</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block font-bold mb-1">Metode Pembayaran di Lokasi</label>
-                    <select name="metode_bayar" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none">
-                        <option value="Tunai / QRIS di Warung">Tunai / QRIS di Warung</option>
-                        <option value="Bayar Tunai di Tempat">Bayar Tunai di Tempat</option>
-                        <option value="QRIS di Warung">QRIS di Warung</option>
-                    </select>
-                </div>
-
-                <button type="submit" class="w-full py-3 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl transition cursor-pointer shadow-sm inline-flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+    <!-- NOTIFIKASI SIMPLE JIKA ADA BARANG TERSIMPAN DI KERANJANG RESERVASI -->
+    @if($cartTotalQty > 0)
+        <div class="bg-[#fdecea] border border-[#E74C3C]/30 text-[#2C3E50] px-5 py-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-xs">
+                <span class="w-8 h-8 rounded-xl bg-[#E74C3C] text-white flex items-center justify-center shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
                     </svg>
-                    <span>Kunci (Hold) Stok Sekarang</span>
-                </button>
-            </form>
-        </div>
-
-        <!-- Daftar Reservasi Aktif & Riwayat Konsumen -->
-        <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
-            <div>
-                <h3 class="text-base font-extrabold text-[#2C3E50]">Daftar Antrean Reservasi Pick-Up (Ambil di Tempat)</h3>
-                <p class="text-gray-500 mt-0.5">Pemilik toko memverifikasi kesiapan barang, dan konsumen membayar langsung saat mengambil barang di lokasi.</p>
+                </span>
+                <div>
+                    <p class="font-extrabold text-[#2C3E50]">
+                        Notifikasi Keranjang: Ada {{ $cartTotalQty }} barang tersimpan dari {{ $cartGroupedByStore->count() }} warung
+                    </p>
+                    <p class="text-gray-600 mt-0.5">
+                        Segera lakukan checkout reservasi agar kuota stok barang Anda langsung dikunci oleh pemilik warung.
+                    </p>
+                </div>
             </div>
+            <span class="text-sm font-extrabold text-[#E74C3C]">
+                Total: Rp {{ number_format($cartTotalHarga, 0, ',', '.') }}
+            </span>
+        </div>
+    @endif
 
-            @forelse($reservations as $res)
-                <div class="p-4 bg-[#F5F5F5] rounded-xl border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="bg-[#2C3E50] text-white font-mono font-bold px-2.5 py-0.5 rounded">{{ $res->kode_reservasi }}</span>
-                            <span class="font-extrabold text-sm text-[#2C3E50]">{{ $res->product->nama_produk ?? 'Produk' }} ({{ $res->jumlah }} item)</span>
+    <!-- ================= BAGIAN 1: KERANJANG BELANJA & CHECKOUT RESERVASI ================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
 
-                            @if($res->status === 'ready')
-                                <span class="bg-green-100 text-green-700 font-bold px-2.5 py-0.5 rounded">Siap Ambil</span>
-                            @elseif($res->status === 'pending')
-                                <span class="bg-yellow-100 text-yellow-800 font-bold px-2.5 py-0.5 rounded">Menunggu Konfirmasi Toko</span>
-                            @elseif($res->status === 'completed')
-                                <span class="bg-emerald-600 text-white font-bold px-2.5 py-0.5 rounded">Selesai Diambil</span>
-                            @elseif($res->status === 'rejected')
-                                <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Ditolak Toko</span>
-                            @else
-                                <span class="bg-gray-200 text-gray-600 font-bold px-2.5 py-0.5 rounded">Dibatalkan</span>
-                            @endif
+        <!-- Daftar Item Keranjang Dikelompokkan Per Warung (Col-Span-8) -->
+        <div class="lg:col-span-8 space-y-4">
+            <h3 class="text-base font-extrabold text-[#2C3E50]">Daftar Keranjang Barang per Warung ({{ $cartTotalQty }} Item)</h3>
+
+            @forelse($cartGroupedByStore as $storeId => $items)
+                @php
+                    $warung = $items->first()->store;
+                    $subtotalWarung = $items->sum(fn ($i) => ($i->product->harga ?? 0) * $i->jumlah);
+                @endphp
+
+                <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+                    <!-- Header Warung -->
+                    <div class="bg-slate-50 px-5 py-3.5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-xl bg-[#2C3E50] text-white flex items-center justify-center shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72" />
+                                </svg>
+                            </span>
+                            <div>
+                                <a href="{{ route('konsumen.showcase', ['store_id' => $warung?->id]) }}" class="font-extrabold text-sm text-[#2C3E50] hover:text-[#E74C3C]">
+                                    {{ $warung->nama_toko ?? 'Warung Lokal' }}
+                                </a>
+                                <p class="text-[11px] text-gray-500">
+                                    {{ $warung->alamat_koordinat ?? '' }} &bull; Radius {{ $warung->jarak_meter ?? 0 }}m
+                                </p>
+                            </div>
                         </div>
-
-                        <p class="text-gray-700">
-                            Pemesan: <b>{{ auth()->user()->name }}</b> &bull; Toko: <b>{{ $res->store->nama_toko ?? '-' }}</b>
-                            @if($res->batas_ambil && in_array($res->status, ['pending', 'ready']))
-                                &bull; Batas Ambil: <b>{{ $res->batas_ambil->format('H:i') }} WIB</b>
-                            @endif
-                        </p>
-                        <p class="text-gray-600">
-                            Total Bayar di Lokasi: <b class="text-[#E74C3C] text-sm">Rp {{ number_format($res->total_harga, 0, ',', '.') }}</b> ({{ $res->metode_bayar }})
-                        </p>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold text-[11px] {{ ($warung->is_buka ?? false) ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' }}">
+                            <span class="w-1.5 h-1.5 rounded-full {{ ($warung->is_buka ?? false) ? 'bg-emerald-500' : 'bg-red-500' }}"></span>
+                            <span>{{ ($warung->is_buka ?? false) ? 'Warung Buka' : 'Warung Tutup' }}</span>
+                        </span>
                     </div>
 
-                    @if(in_array($res->status, ['pending', 'ready']))
-                        <div class="flex flex-wrap gap-2 shrink-0">
-                            <form action="{{ route('konsumen.reservasi.selesai', $res) }}" method="POST">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                                    </svg>
-                                    <span>Selesai Ambil</span>
-                                </button>
-                            </form>
+                    <!-- Daftar Barang di Warung Ini -->
+                    <div class="divide-y divide-gray-100 p-5 space-y-3">
+                        @foreach($items as $item)
+                            @php
+                                $prod = $item->product;
+                                $hargaSatuan = $prod->harga ?? 0;
+                                $subtotalItem = $hargaSatuan * $item->jumlah;
+                            @endphp
+                            <div class="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div class="flex items-center gap-3.5">
+                                    <div class="w-16 h-16 rounded-xl bg-[#F5F5F5] border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
+                                        @if($prod?->gambar)
+                                            <img src="{{ asset('images/' . rawurlencode($prod->gambar)) }}" alt="{{ $prod->nama_produk }}" class="w-full h-full object-contain p-1">
+                                        @else
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-7 h-7 text-slate-300">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                                            </svg>
+                                        @endif
+                                    </div>
+                                    <div>
+                                        <h4 class="font-extrabold text-sm text-[#2C3E50]">{{ $prod->nama_produk ?? 'Produk' }}</h4>
+                                        <p class="text-gray-500">
+                                            Rp {{ number_format($hargaSatuan, 0, ',', '.') }} / {{ $prod->satuan ?? 'unit' }}
+                                            &bull; Stok tersedia: <b>{{ $prod->stok ?? 0 }}</b>
+                                        </p>
+                                        <p class="font-extrabold text-[#E74C3C] mt-0.5">
+                                            Subtotal: Rp {{ number_format($subtotalItem, 0, ',', '.') }}
+                                        </p>
+                                    </div>
+                                </div>
 
-                            <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST" onsubmit="return confirm('Batalkan reservasi {{ $res->kode_reservasi }}?')">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">
-                                    Batalkan
-                                </button>
-                            </form>
+                                <!-- Kontrol Jumlah & Hapus -->
+                                <div class="flex items-center gap-2 self-end sm:self-center">
+                                    <div class="inline-flex items-center border border-gray-300 rounded-xl bg-[#F5F5F5] overflow-hidden">
+                                        <form action="{{ route('konsumen.keranjang.update', $item) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="jumlah" value="{{ max(1, $item->jumlah - 1) }}">
+                                            <button type="submit" class="px-3 py-1.5 font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer" {{ $item->jumlah <= 1 ? 'disabled' : '' }}>-</button>
+                                        </form>
+
+                                        <span class="px-3 font-extrabold text-[#2C3E50]">{{ $item->jumlah }}</span>
+
+                                        <form action="{{ route('konsumen.keranjang.update', $item) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="jumlah" value="{{ $item->jumlah + 1 }}">
+                                            <button type="submit" class="px-3 py-1.5 font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer" {{ ($prod && $item->jumlah >= $prod->stok) ? 'disabled' : '' }}>+</button>
+                                        </form>
+                                    </div>
+
+                                    <form action="{{ route('konsumen.keranjang.hapus', $item) }}" method="POST">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#E74C3C] cursor-pointer transition" title="Hapus dari keranjang">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                            </svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <!-- Checkout Spesifik Warung Ini -->
+                    <form action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="bg-slate-50 px-5 py-3.5 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3">
+                        @csrf
+                        <input type="hidden" name="store_id" value="{{ $storeId }}">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select name="durasi_menit" class="p-2 bg-white border border-gray-300 rounded-lg font-semibold text-[#2C3E50]">
+                                <option value="15">Hold 15 Menit</option>
+                                <option value="30" selected>Hold 30 Menit</option>
+                                <option value="60">Hold 60 Menit</option>
+                            </select>
+                            <select name="metode_bayar" class="p-2 bg-white border border-gray-300 rounded-lg font-semibold text-[#2C3E50]">
+                                <option value="Tunai / QRIS di Warung">Tunai / QRIS di Warung</option>
+                                <option value="Bayar Tunai di Tempat">Bayar Tunai di Tempat</option>
+                                <option value="QRIS di Warung">QRIS di Warung</option>
+                            </select>
                         </div>
-                    @endif
+                        <div class="flex items-center gap-3">
+                            <span class="font-extrabold text-sm text-[#2C3E50]">
+                                Total Warung: <span class="text-[#E74C3C]">Rp {{ number_format($subtotalWarung, 0, ',', '.') }}</span>
+                            </span>
+                            <button type="submit" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
+                                Checkout Warung Ini
+                            </button>
+                        </div>
+                    </form>
                 </div>
             @empty
-                <div class="p-8 text-center bg-[#F5F5F5] rounded-xl text-gray-500">
-                    Belum ada tiket reservasi. Pilih produk di form sebelah kiri atau dari menu <b>Showcase & Radius</b>.
+                <div class="bg-white p-10 rounded-2xl border-2 border-dashed border-gray-300 text-center space-y-3">
+                    <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-7 h-7">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" />
+                        </svg>
+                    </div>
+                    <h4 class="text-base font-extrabold text-[#2C3E50]">Keranjang Reservasi Masih Kosong</h4>
+                    <p class="text-gray-500 max-w-md mx-auto">
+                        Pilih warung lokal pada peta radius di menu <b>Showcase & Radius</b>, lalu klik tombol <b>Simpan Reservasi</b> atau <b>Beli</b> pada barang yang ingin dipesan.
+                    </p>
+                    <div>
+                        <a href="{{ route('konsumen.showcase') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl transition">
+                            <span>Jelajahi Showcase Warung Lokal</span>
+                        </a>
+                    </div>
                 </div>
             @endforelse
         </div>
 
+        <!-- Panel Ringkasan Checkout Semua Sekaligus (Col-Span-4) -->
+        <div class="lg:col-span-4">
+            <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4 lg:sticky lg:top-6">
+                <h3 class="text-base font-extrabold text-[#2C3E50]">Ringkasan Pembelian & Hold Stok</h3>
+                <p class="text-gray-500">
+                    Sistem WarLok mengunci stok barang pilihan Anda di warung lokal agar tidak kehabisan saat Anda berjalan ke lokasi.
+                </p>
+
+                <div class="p-4 bg-[#F5F5F5] rounded-xl space-y-2">
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">Jumlah Warung</span>
+                        <span class="font-bold text-[#2C3E50]">{{ $cartGroupedByStore->count() }} Warung</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">Total Kuantitas Barang</span>
+                        <span class="font-bold text-[#2C3E50]">{{ $cartTotalQty }} Barang</span>
+                    </div>
+                    <div class="pt-2 border-t border-gray-200 flex justify-between items-baseline">
+                        <span class="font-bold text-[#2C3E50]">Estimasi Total Bayar</span>
+                        <span class="text-lg font-extrabold text-[#E74C3C]">Rp {{ number_format($cartTotalHarga, 0, ',', '.') }}</span>
+                    </div>
+                </div>
+
+                @if($cartTotalQty > 0)
+                    <form action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="space-y-3">
+                        @csrf
+                        <div>
+                            <label class="block font-bold mb-1">Durasi Hold Ambil di Tempat</label>
+                            <select name="durasi_menit" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl font-semibold">
+                                <option value="15">15 Menit</option>
+                                <option value="30" selected>30 Menit (Disarankan)</option>
+                                <option value="60">60 Menit</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Metode Pembayaran di Warung</label>
+                            <select name="metode_bayar" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl font-semibold">
+                                <option value="Tunai / QRIS di Warung">Tunai / QRIS di Warung</option>
+                                <option value="Bayar Tunai di Tempat">Bayar Tunai di Tempat</option>
+                                <option value="QRIS di Warung">QRIS di Warung</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm inline-flex items-center justify-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                            </svg>
+                            <span>Checkout Semua Keranjang ({{ $cartTotalQty }})</span>
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================= BAGIAN 2: TIKET RESERVASI AKTIF & RIWAYAT PICK-UP ================= -->
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="text-base font-extrabold text-[#2C3E50]">Tiket Reservasi & Pesanan Pick-Up Saya</h3>
+                <p class="text-gray-500 mt-0.5">Tunjukkan kode tiket berikut saat mengambil dan membayar barang di kasir warung lokal.</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-slate-100 text-[#2C3E50] font-bold">
+                {{ $reservations->count() }} Tiket Tercatat
+            </span>
+        </div>
+
+        @forelse($reservations as $res)
+            <div class="p-4 bg-[#F5F5F5] rounded-xl border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="bg-[#2C3E50] text-white font-mono font-bold px-2.5 py-0.5 rounded">{{ $res->kode_reservasi }}</span>
+                        <span class="font-extrabold text-sm text-[#2C3E50]">{{ $res->product->nama_produk ?? 'Produk' }} ({{ $res->jumlah }} item)</span>
+
+                        @if($res->status === 'ready')
+                            <span class="bg-green-100 text-green-700 font-bold px-2.5 py-0.5 rounded">Siap Ambil di Warung</span>
+                        @elseif($res->status === 'pending')
+                            <span class="bg-yellow-100 text-yellow-800 font-bold px-2.5 py-0.5 rounded">Menunggu Konfirmasi Warung</span>
+                        @elseif($res->status === 'completed')
+                            <span class="bg-emerald-600 text-white font-bold px-2.5 py-0.5 rounded">Selesai Diambil</span>
+                        @elseif($res->status === 'rejected')
+                            <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Ditolak Warung</span>
+                        @else
+                            <span class="bg-gray-200 text-gray-600 font-bold px-2.5 py-0.5 rounded">Dibatalkan</span>
+                        @endif
+                    </div>
+
+                    <p class="text-gray-700">
+                        Warung Tujuan: <b>{{ $res->store->nama_toko ?? '-' }}</b>
+                        @if($res->batas_ambil && in_array($res->status, ['pending', 'ready']))
+                            &bull; Batas Ambil: <b>{{ $res->batas_ambil->format('H:i') }} WIB</b>
+                        @endif
+                    </p>
+                    <p class="text-gray-600">
+                        Total Bayar di Lokasi: <b class="text-[#E74C3C] text-sm">Rp {{ number_format($res->total_harga, 0, ',', '.') }}</b> ({{ $res->metode_bayar }})
+                    </p>
+                </div>
+
+                @if(in_array($res->status, ['pending', 'ready']))
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <form action="{{ route('konsumen.reservasi.selesai', $res) }}" method="POST">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                </svg>
+                                <span>Selesai Ambil</span>
+                            </button>
+                        </form>
+
+                        <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST" onsubmit="return confirm('Batalkan tiket reservasi {{ $res->kode_reservasi }}?')">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">
+                                Batalkan
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </div>
+        @empty
+            <div class="p-6 text-center bg-[#F5F5F5] rounded-xl text-gray-500">
+                Belum ada tiket reservasi aktif.
+            </div>
+        @endforelse
     </div>
 
 </section>
 @endsection
-
-@push('scripts')
-<script>
-const STORES_DATA = @json($storesJson);
-const INITIAL_PRODUCT_ID = @json(old('product_id', $selectedProduct?->id));
-
-function muatProdukToko(preselectId = null) {
-    const tokoSelect = document.getElementById('selectTokoTujuan');
-    const barangSelect = document.getElementById('selectBarangHold');
-    if (!tokoSelect || !barangSelect) return;
-
-    const storeId = Number(tokoSelect.value);
-    const store = STORES_DATA.find((s) => s.id === storeId);
-    const products = store ? store.products : [];
-
-    barangSelect.innerHTML = products.map((p) => {
-        const selected = preselectId && Number(preselectId) === p.id ? ' selected' : '';
-        return '<option value="' + p.id + '"' + selected + '>' +
-            p.nama_produk + ' (Rp ' + Number(p.harga).toLocaleString('id-ID') + ' - Stok: ' + p.stok + ')' +
-            '</option>';
-    }).join('');
-}
-
-muatProdukToko(INITIAL_PRODUCT_ID);
-</script>
-@endpush

@@ -10,11 +10,6 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | WarLok Multi-Role Web Routes
 |--------------------------------------------------------------------------
-| Pemisahan route berdasarkan peran pengguna:
-| 1. Guest & Auth : Login, Registrasi (khusus Konsumen & Merchant), Logout
-| 2. Admin        : Dashboard Sistem & Verifikasi Akun/Toko (Merchant & Konsumen)
-| 3. Konsumen     : Dashboard, Showcase & Radius, Reservasi, Ulasan, Profil
-| 4. Merchant     : Dashboard, Inventaris, Reservasi Masuk, Review Ulasan Toko, Profil Toko
 */
 
 Route::get('/', [AuthController::class, 'home'])->name('home');
@@ -54,7 +49,14 @@ Route::prefix('konsumen')
         Route::get('/dashboard', [KonsumenController::class, 'dashboard'])->name('dashboard');
         Route::get('/showcase', [KonsumenController::class, 'showcase'])->name('showcase');
 
+        // Keranjang & Checkout Reservasi / Pembelian Barang Warung
         Route::get('/reservasi', [KonsumenController::class, 'reservasi'])->name('reservasi');
+        Route::post('/reservasi/keranjang', [KonsumenController::class, 'tambahKeranjang'])->name('keranjang.tambah');
+        Route::patch('/reservasi/keranjang/{cartItem}', [KonsumenController::class, 'updateKeranjang'])->name('keranjang.update');
+        Route::delete('/reservasi/keranjang/{cartItem}', [KonsumenController::class, 'hapusKeranjang'])->name('keranjang.hapus');
+        Route::post('/reservasi/checkout', [KonsumenController::class, 'checkoutKeranjang'])->name('keranjang.checkout');
+
+        // Aksi Tiket Reservasi Aktif
         Route::post('/reservasi', [KonsumenController::class, 'storeReservasi'])->name('reservasi.store');
         Route::patch('/reservasi/{reservation}/selesai', [KonsumenController::class, 'selesaiReservasi'])->name('reservasi.selesai');
         Route::patch('/reservasi/{reservation}/batal', [KonsumenController::class, 'batalReservasi'])->name('reservasi.batal');
@@ -84,7 +86,6 @@ Route::prefix('merchant')
         Route::get('/reservasi', [MerchantController::class, 'reservasi'])->name('reservasi');
         Route::patch('/reservasi/{reservation}/status', [MerchantController::class, 'updateReservasi'])->name('reservasi.update');
 
-        // Merchant hanya bisa me-review & menanggapi ulasan konsumen terhadap tokonya sendiri
         Route::get('/ulasan', [MerchantController::class, 'ulasan'])->name('ulasan');
         Route::patch('/ulasan/{review}/balas', [MerchantController::class, 'balasUlasan'])->name('ulasan.balas');
 

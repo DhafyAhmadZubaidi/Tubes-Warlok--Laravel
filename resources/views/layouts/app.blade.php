@@ -50,13 +50,16 @@
     $displaySub = match($currentUser->role) {
         'admin' => 'Pemantauan integritas ekosistem dan verifikasi pendaftaran akun WarLok',
         'merchant' => 'Ringkasan performa dan operasional kios harian',
-        default => 'Pencarian stok kebutuhan sekitar kos, komparasi harga, dan reservasi ambil di tempat',
+        default => 'Pilih warung lokal di sekitar kamu, belanja kebutuhan harian, dan reservasi ambil di tempat',
     };
     $searchAction = match($currentUser->role) {
         'admin' => route('admin.verifikasi'),
         'merchant' => route('merchant.inventaris'),
         default => route('konsumen.showcase'),
     };
+    $navCartQty = ($currentUser->isKonsumen() && \Illuminate\Support\Facades\Schema::hasTable('cart_items'))
+        ? (int) $currentUser->cartItems()->sum('jumlah')
+        : 0;
 @endphp
 
 <div class="min-h-screen flex flex-col lg:flex-row">
@@ -128,11 +131,17 @@
                         <span>Showcase & Radius</span>
                     </a>
                     <a href="{{ route('konsumen.reservasi') }}"
-                       class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('konsumen.reservasi*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
-                        </svg>
-                        <span>Reservasi Barang</span>
+                       class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 transition {{ request()->routeIs('konsumen.reservasi*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
+                        <span class="flex items-center gap-2.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                            </svg>
+                            <span>Reservasi Barang</span>
+                        </span>
+                        <span id="sidebarCartBadge" class="{{ $navCartQty > 0 ? 'inline-flex' : 'hidden' }} items-center gap-1 px-2 py-0.5 rounded-full bg-[#E74C3C] text-white text-[10px] font-extrabold shadow-sm">
+                            <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                            <span id="sidebarCartCount">{{ $navCartQty }}</span>
+                        </span>
                     </a>
                     <a href="{{ route('konsumen.ulasan') }}"
                        class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('konsumen.ulasan*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
@@ -219,7 +228,7 @@
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN BLADE) ================= -->
     <div class="flex-1 flex flex-col min-h-screen min-w-0">
 
-        <!-- Header Atas Mengacu pada index.html -->
+        <!-- Header Atas -->
         <header class="bg-white border-b border-gray-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h2 class="text-base font-bold text-[#2C3E50]">{{ $displayGreeting }}</h2>
@@ -230,20 +239,28 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-400 absolute left-3.5 pointer-events-none">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                     </svg>
-                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari barang, toko, akun..." class="pl-9 pr-4 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-full text-xs w-56 focus:outline-none focus:border-[#2C3E50]" />
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari barang, warung..." class="pl-9 pr-4 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-full text-xs w-52 focus:outline-none focus:border-[#2C3E50]" />
                 </form>
 
-                <span class="px-3 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">
+                @if($currentUser->isKonsumen())
+                    <!-- Notifikasi Simple Keranjang Reservasi di Header -->
+                    <a href="{{ route('konsumen.reservasi') }}"
+                       id="headerCartLink"
+                       class="relative px-3 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-2 transition {{ $navCartQty > 0 ? 'bg-[#fdecea] border-[#E74C3C]/30 text-[#E74C3C]' : 'bg-[#F5F5F5] border-gray-300 text-[#2C3E50] hover:border-[#2C3E50]' }}"
+                       title="Keranjang Reservasi Barang">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                        </svg>
+                        <span id="headerCartText">{{ $navCartQty > 0 ? $navCartQty . ' di Reservasi' : 'Reservasi' }}</span>
+                        <span id="headerCartDot" class="{{ $navCartQty > 0 ? 'block' : 'hidden' }} absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#E74C3C] ring-2 ring-white"></span>
+                    </a>
+                @endif
+
+                <span class="px-3 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-lg text-xs font-semibold hidden md:inline-flex items-center gap-1.5">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-[#2C3E50]">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
                     </svg>
                     <span>{{ now()->translatedFormat('d M Y') }}</span>
-                </span>
-
-                <span class="p-2 bg-[#F5F5F5] rounded-lg border border-gray-300 text-[#2C3E50] inline-flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
-                    </svg>
                 </span>
 
                 <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center" title="{{ $currentUser->name }}">
