@@ -8,6 +8,17 @@
     article.showcase-card:hover { box-shadow: 0 8px 24px rgba(44,62,80,.10); transform: translateY(-2px); }
     button.store-pill:hover { transform: translateY(-1px); }
     .chip-active { background:#E74C3C !important; color:#fff !important; border-color:#E74C3C !important; }
+
+    /* Slim horizontal scrollbar for store slider */
+    .store-slider::-webkit-scrollbar { height: 5px; }
+    .store-slider::-webkit-scrollbar-track { background: transparent; }
+    .store-slider::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .store-slider:hover::-webkit-scrollbar-thumb { background: #94a3b8; }
+
+    .legend-scroll::-webkit-scrollbar { width: 5px; }
+    .legend-scroll::-webkit-scrollbar-track { background: #f8fafc; }
+    .legend-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
     #showcaseRoot[data-view="map"] #catalogCol { display: none; }
     #showcaseRoot[data-view="map"] #mapAside { display: block; }
     @media (min-width: 1024px) {
@@ -44,7 +55,7 @@
         </a>
     </div>
 
-    <!-- ===== CARI & FILTER RADIUS ===== -->
+    <!-- ===== CARI BARANG & FILTER RADIUS ===== -->
     <div class="bg-white p-5 rounded-2xl border border-gray-200 space-y-4">
         <div class="flex flex-wrap items-center gap-3">
             <div class="relative flex-1 min-w-[240px]">
@@ -53,7 +64,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                     </svg>
                 </span>
-                <input id="q" type="search" value="{{ request('q') }}" placeholder="Cari kebutuhan harian (indomie, beras, telur, gas) atau nama warung lokal..."
+                <input id="q" type="search" value="{{ request('q') }}" placeholder="Cari kebutuhan harian (indomie, beras, telur, gas)..."
                        class="w-full rounded-xl border-2 border-[#2C3E50]/15 bg-[#F5F5F5] focus:bg-white pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[#2C3E50] placeholder-gray-400 focus:border-[#E74C3C] focus:outline-none transition-colors">
             </div>
             <button id="loc" type="button" class="rounded-xl border-2 border-[#2C3E50]/15 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-[#2C3E50] hover:border-[#E74C3C] hover:text-[#E74C3C] flex items-center gap-2 transition-colors cursor-pointer">
@@ -90,27 +101,65 @@
         </div>
     </div>
 
-    <!-- ===== PILIH WARUNG LOKAL DI RADIUS ===== -->
-    <section class="space-y-2.5">
-        <div class="flex items-center justify-between">
+    <!-- ===== SLIDE SEARCH & HORIZONTAL CAROUSEL PEMILIHAN WARUNG LOKAL ===== -->
+    <section class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h2 class="text-sm font-extrabold text-[#2C3E50] uppercase tracking-wider">Pilih Warung Lokal di Radius Peta</h2>
-                <p class="text-xs text-gray-500">Klik kartu warung di bawah atau klik titik warung langsung pada radar peta untuk melihat etalase tokonya.</p>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xs sm:text-sm font-extrabold text-[#2C3E50] uppercase tracking-wider">Pilih Warung Lokal di Radius Peta</h2>
+                    <span id="storeCountBadge" class="px-2 py-0.5 rounded-full bg-slate-100 text-[#2C3E50] text-[11px] font-bold"></span>
+                </div>
+                <p class="text-xs text-gray-500 mt-0.5">Geser kartu ke samping, ketik nama warung untuk mencari cepat, atau klik pin di radar peta.</p>
             </div>
-            <div class="seg flex overflow-hidden rounded-lg border border-gray-300 bg-white lg:hidden">
-                <button type="button" data-v="list" id="btnViewList" class="px-3.5 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer">Etalase</button>
-                <button type="button" data-v="map" id="btnViewMap" class="px-3.5 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer">Peta Radius</button>
+
+            <!-- Kontrol Slide Search Warung + Tombol Panah Geser Kiri/Kanan -->
+            <div class="flex items-center gap-2">
+                <div class="relative flex-1 sm:w-56">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                        </svg>
+                    </span>
+                    <input id="storeSearchInput" type="text" placeholder="Cari nama / jalan warung..."
+                           class="w-full pl-8 pr-7 py-1.5 bg-[#F5F5F5] focus:bg-white border border-gray-300 rounded-xl text-xs text-[#2C3E50] focus:border-[#E74C3C] focus:outline-none transition">
+                    <button type="button" id="clearStoreSearchBtn" class="hidden absolute inset-y-0 right-0 pr-2.5 items-center text-gray-400 hover:text-[#E74C3C] cursor-pointer" title="Bersihkan pencarian warung">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Tombol Navigasi Slide Kiri & Kanan -->
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" id="slideLeftBtn" class="w-8 h-8 rounded-xl border border-gray-300 bg-white hover:bg-[#F5F5F5] hover:border-[#2C3E50] text-[#2C3E50] flex items-center justify-center cursor-pointer transition" title="Geser ke kiri">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                        </svg>
+                    </button>
+                    <button type="button" id="slideRightBtn" class="w-8 h-8 rounded-xl border border-gray-300 bg-white hover:bg-[#F5F5F5] hover:border-[#2C3E50] text-[#2C3E50] flex items-center justify-center cursor-pointer transition" title="Geser ke kanan">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Toggle Mobile Etalase / Peta -->
+                <div class="seg flex overflow-hidden rounded-xl border border-gray-300 bg-white lg:hidden shrink-0">
+                    <button type="button" data-v="list" id="btnViewList" class="px-3 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer">Etalase</button>
+                    <button type="button" data-v="map" id="btnViewMap" class="px-3 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer">Peta</button>
+                </div>
             </div>
         </div>
 
-        <div id="storeCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <!-- Track Horizontal 1 Baris (Tidak Menumpuk ke Bawah meski 10-50 Warung) -->
+        <div id="storeCards" class="store-slider flex flex-nowrap gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 pt-0.5"></div>
     </section>
 
     <!-- ===== LAYOUT UTAMA: ETALASE BARANG (KIRI) & RADAR PETA WARUNG (KANAN) ===== -->
     <div class="gap-5 lg:grid lg:grid-cols-[1fr_350px] lg:items-start">
 
         <!-- Kolom Katalog Barang & Header Etalase Warung Terpilih -->
-        <div id="catalogCol" class="space-y-4 pb-20">
+        <div id="catalogCol" class="space-y-4 pb-20 min-w-0">
             <!-- Banner Etalase Warung Terpilih -->
             <div id="selectedStoreBanner" class="hidden"></div>
 
@@ -127,7 +176,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <h3 class="text-xs font-extrabold text-[#2C3E50] uppercase tracking-wider">Radar Peta Warung</h3>
-                    <p class="text-[11px] text-gray-400">Klik pin angka warung untuk membuka tokonya</p>
+                    <p class="text-[11px] text-gray-400">Klik titik warung untuk memfokuskan etalase</p>
                 </div>
                 <button type="button" id="resetMapStoreBtn" onclick="pilihToko(0)" class="hidden text-[11px] font-bold text-[#E74C3C] hover:underline cursor-pointer">
                     Semua Warung
@@ -136,7 +185,11 @@
 
             <svg id="map" viewBox="0 0 360 340" class="block h-auto w-full bg-[#F5F5F5]/60 rounded-xl border border-slate-100" role="img" aria-label="Peta radius warung lokal"></svg>
 
-            <div id="mapLegend" class="space-y-1.5 text-[11px] text-gray-600 pt-1"></div>
+            <!-- Daftar Legenda Scrollable (Tetap Ringkas meski Banyak Warung) -->
+            <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5 px-1">Daftar Titik Warung di Peta</p>
+                <div id="mapLegend" class="legend-scroll max-h-44 overflow-y-auto pr-1 space-y-1 text-[11px] text-gray-600"></div>
+            </div>
         </aside>
 
     </div>
@@ -182,6 +235,7 @@ const $ = (i) => document.getElementById(i);
 
 let S = {
     q: $("q") ? $("q").value : "",
+    storeQuery: "",
     radius: 0,
     storeId: Number(@json($initialStoreId ?? 0)) || 0,
     cat: "",
@@ -241,17 +295,21 @@ function updateGlobalCartIndicators(totalQty, totalPrice) {
 }
 
 function filteredStores() {
+    const sq = S.storeQuery.trim().toLowerCase();
     return STORES.filter((st) => {
         const matchDist = !S.radius || st.dist <= S.radius;
         const matchOpen = !S.onlyOpen || st.open;
-        return matchDist && matchOpen;
+        const matchSq = !sq || st.name.toLowerCase().includes(sq) || (st.address && st.address.toLowerCase().includes(sq));
+        return matchDist && matchOpen && matchSq;
     });
 }
 
 function filteredProducts() {
     const q = S.q.trim().toLowerCase();
+    const visibleStoreIds = new Set(filteredStores().map((st) => st.id));
+
     const r = DATA.filter((d) => {
-        const matchStore = !S.storeId || d.store_id === S.storeId;
+        const matchStore = S.storeId ? d.store_id === S.storeId : visibleStoreIds.has(d.store_id);
         const matchQ = !q || d.name.toLowerCase().includes(q) || d.store.toLowerCase().includes(q) || d.cat.toLowerCase().includes(q);
         const matchDist = !S.radius || d.dist <= S.radius;
         const matchCat = !S.cat || d.cat === S.cat;
@@ -268,35 +326,56 @@ function filteredProducts() {
     return r;
 }
 
-window.pilihToko = function (storeId) {
-    S.storeId = (S.storeId === storeId) ? 0 : storeId;
+window.pilihToko = function (storeId, autoScrollSlider = false) {
+    S.storeId = (S.storeId === storeId && storeId !== 0) ? 0 : storeId;
     render();
+
+    if (autoScrollSlider) {
+        const cardEl = document.querySelector('[data-store-card-id="' + S.storeId + '"]');
+        if (cardEl) {
+            cardEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+    }
 };
 
 function renderStoreCards() {
     const visibleStores = filteredStores();
-    let html = '<button type="button" onclick="pilihToko(0)" class="store-pill text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
-        (S.storeId === 0 ? 'bg-[#2C3E50] text-white border-[#2C3E50] shadow-md' : 'bg-white text-[#2C3E50] border-gray-200 hover:border-[#E74C3C]') + '">' +
-        '<div class="flex items-center justify-between mb-1.5">' +
+    const badge = $("storeCountBadge");
+    if (badge) {
+        badge.textContent = visibleStores.length + " Warung Tersedia";
+    }
+
+    let html = '<button type="button" data-store-card-id="0" onclick="pilihToko(0)" class="store-pill snap-start shrink-0 w-[210px] sm:w-[225px] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
+        (S.storeId === 0 ? 'bg-[#2C3E50] text-white border-[#2C3E50] shadow-md' : 'bg-[#F5F5F5]/70 text-[#2C3E50] border-gray-200 hover:bg-white hover:border-[#E74C3C]') + '">' +
+        '<div class="flex items-center justify-between mb-1">' +
             '<span class="text-xs font-extrabold uppercase tracking-wider">Semua Warung</span>' +
-            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (S.storeId === 0 ? 'bg-[#E74C3C] text-white' : 'bg-slate-100 text-[#2C3E50]') + '">' + visibleStores.length + ' Toko</span>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (S.storeId === 0 ? 'bg-[#E74C3C] text-white' : 'bg-white text-[#2C3E50] border border-gray-200') + '">' + visibleStores.length + ' Toko</span>' +
         '</div>' +
-        '<p class="text-[11px] ' + (S.storeId === 0 ? 'text-slate-300' : 'text-gray-500') + '">Tampilkan seluruh barang dari warung di dalam radius</p>' +
+        '<p class="text-[11px] truncate ' + (S.storeId === 0 ? 'text-slate-300' : 'text-gray-500') + '">Seluruh barang dalam radius</p>' +
     '</button>';
+
+    if (visibleStores.length === 0) {
+        html += '<div class="flex items-center px-4 py-3 rounded-2xl bg-[#F5F5F5] border border-dashed border-gray-300 text-xs text-gray-500 shrink-0">' +
+            'Tidak ada nama warung yang cocok dengan pencarian "' + S.storeQuery + '".' +
+        '</div>';
+    }
 
     visibleStores.forEach((st, index) => {
         const active = S.storeId === st.id;
-        html += '<button type="button" onclick="pilihToko(' + st.id + ')" class="store-pill text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
-            (active ? 'bg-[#2C3E50] text-white border-[#E74C3C] ring-2 ring-[#E74C3C]/30 shadow-md' : 'bg-white text-[#2C3E50] border-gray-200 hover:border-[#E74C3C]') + '">' +
+        html += '<button type="button" data-store-card-id="' + st.id + '" onclick="pilihToko(' + st.id + ')" class="store-pill snap-start shrink-0 w-[235px] sm:w-[250px] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
+            (active ? 'bg-[#2C3E50] text-white border-[#E74C3C] ring-2 ring-[#E74C3C]/25 shadow-md' : 'bg-white text-[#2C3E50] border-gray-200 hover:border-[#E74C3C]') + '">' +
             '<div class="flex items-center justify-between gap-2 mb-1">' +
-                '<span class="inline-flex items-center gap-1.5 font-extrabold text-xs truncate">' +
+                '<span class="inline-flex items-center gap-2 font-extrabold text-xs min-w-0">' +
                     '<span class="w-5 h-5 rounded-full ' + (active ? 'bg-[#E74C3C] text-white' : 'bg-[#2C3E50] text-white') + ' text-[10px] flex items-center justify-center shrink-0">' + (index + 1) + '</span>' +
                     '<span class="truncate">' + st.name + '</span>' +
                 '</span>' +
-                '<span class="w-2 h-2 rounded-full shrink-0 ' + (st.open ? 'bg-emerald-400' : 'bg-red-500') + '"></span>' +
+                '<span class="inline-flex items-center gap-1 text-[10px] font-bold shrink-0 ' + (st.open ? (active ? 'text-emerald-300' : 'text-emerald-600') : 'text-red-500') + '">' +
+                    '<span class="w-2 h-2 rounded-full ' + (st.open ? 'bg-emerald-400' : 'bg-red-500') + '"></span>' +
+                '</span>' +
             '</div>' +
-            '<div class="flex items-center justify-between text-[11px] ' + (active ? 'text-slate-300' : 'text-gray-500') + ' mt-1.5">' +
-                '<span>' + km(st.dist) + ' &bull; Rating ' + Number(st.rate).toFixed(1) + '</span>' +
+            '<p class="text-[11px] truncate ' + (active ? 'text-slate-300' : 'text-gray-400') + '">' + (st.address || 'Sekitar Kampus') + '</p>' +
+            '<div class="flex items-center justify-between text-[11px] ' + (active ? 'text-slate-200' : 'text-gray-600') + ' mt-2 pt-1.5 border-t ' + (active ? 'border-white/10' : 'border-slate-100') + '">' +
+                '<span class="inline-flex items-center gap-1">' + km(st.dist) + ' &bull; ' + SVG_STAR + ' ' + Number(st.rate).toFixed(1) + '</span>' +
                 '<span class="font-bold ' + (active ? 'text-[#ff8a7e]' : 'text-[#E74C3C]') + '">' + st.ready_products + ' produk</span>' +
             '</div>' +
         '</button>';
@@ -364,7 +443,7 @@ function productCard(d) {
                         '<span class="rounded-md px-2 py-0.5 text-[11px] font-bold ' + s[1] + '">' + s[0] + '</span>' +
                     '</div>' +
                     '<h4 class="font-extrabold text-[#2C3E50] text-sm sm:text-base leading-snug">' + d.name + '</h4>' +
-                    '<button type="button" onclick="pilihToko(' + d.store_id + ')" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
+                    '<button type="button" onclick="pilihToko(' + d.store_id + ', true)" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
                         d.store +
                     '</button>' +
                     '<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-gray-500">' +
@@ -423,6 +502,7 @@ function drawMap(visibleStores) {
          '<text x="' + (cx + R - 34) + '" y="' + (cy - 4) + '" font-size="10" fill="#2C3E50" opacity="0.55">' + km(effRadius) + '</text>';
 
     let legendHtml = "";
+    let activePinSvg = "";
 
     visibleStores.forEach((st, idx) => {
         const rad = st.a * Math.PI / 180;
@@ -431,31 +511,38 @@ function drawMap(visibleStores) {
         const isSelected = S.storeId === st.id;
         const pinColor = !st.open ? "#94a3b8" : (isSelected ? "#E74C3C" : "#2C3E50");
 
+        const pinMarkup =
+            (isSelected ? '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="19" fill="#E74C3C" opacity="0.22" />' : '') +
+            '<g class="cursor-pointer" onclick="pilihToko(' + st.id + ', true)">' +
+                '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isSelected ? '13' : '11') + '" fill="' + pinColor + '" stroke="#fff" stroke-width="2" />' +
+                '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">' + (idx + 1) + '</text>' +
+                '<title>' + st.name + ' (' + km(st.dist) + ' - ' + st.ready_products + ' produk tersedia)</title>' +
+            '</g>';
+
         if (isSelected) {
-            h += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="18" fill="#E74C3C" opacity="0.22" />';
+            activePinSvg = pinMarkup;
+        } else {
+            h += pinMarkup;
         }
 
-        h += '<g class="cursor-pointer" onclick="pilihToko(' + st.id + ')">' +
-            '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="12" fill="' + pinColor + '" stroke="#fff" stroke-width="2" />' +
-            '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">' + (idx + 1) + '</text>' +
-            '<title>' + st.name + ' (' + km(st.dist) + ' - ' + st.ready_products + ' produk tersedia)</title>' +
-        '</g>';
-
-        legendHtml += '<button type="button" onclick="pilihToko(' + st.id + ')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left cursor-pointer ' +
+        legendHtml += '<button type="button" onclick="pilihToko(' + st.id + ', true)" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left cursor-pointer transition ' +
             (isSelected ? 'bg-[#fdecea] text-[#E74C3C] font-bold' : 'hover:bg-slate-100 text-[#2C3E50]') + '">' +
-            '<span class="flex items-center gap-2 truncate">' +
+            '<span class="flex items-center gap-2 truncate pr-2">' +
                 '<span class="w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:' + pinColor + '">' + (idx + 1) + '</span>' +
                 '<span class="truncate">' + st.name + '</span>' +
             '</span>' +
-            '<span class="text-[10px] shrink-0">' + km(st.dist) + '</span>' +
+            '<span class="text-[10px] shrink-0 font-semibold">' + km(st.dist) + '</span>' +
         '</button>';
     });
+
+    // Render pin warung yang sedang dipilih paling atas agar tidak tertutup pin lain
+    h += activePinSvg;
 
     h += '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="#E74C3C" stroke="#fff" stroke-width="2.5"/>' +
          '<text x="' + cx + '" y="' + (cy + 21) + '" text-anchor="middle" font-size="11" fill="#2C3E50" font-weight="700">Kos Kamu</text>';
 
     $("map").innerHTML = h;
-    $("mapLegend").innerHTML = legendHtml || '<p class="text-center text-gray-400 py-2">Tidak ada warung dalam radius ini.</p>';
+    $("mapLegend").innerHTML = legendHtml || '<p class="text-center text-gray-400 py-2">Tidak ada warung sesuai filter.</p>';
 }
 
 async function tambahKeReservasi(productId, langsungBeli = false) {
@@ -565,6 +652,30 @@ function setRadius(v) {
 
 buildChips();
 
+// Event Quick-Search Warung & Carousel Navigation Buttons
+$("storeSearchInput").oninput = (e) => {
+    S.storeQuery = e.target.value;
+    $("clearStoreSearchBtn").classList.toggle("hidden", !S.storeQuery);
+    $("clearStoreSearchBtn").classList.toggle("flex", Boolean(S.storeQuery));
+    render();
+};
+
+$("clearStoreSearchBtn").onclick = () => {
+    S.storeQuery = "";
+    $("storeSearchInput").value = "";
+    $("clearStoreSearchBtn").classList.add("hidden");
+    $("clearStoreSearchBtn").classList.remove("flex");
+    render();
+};
+
+$("slideLeftBtn").onclick = () => {
+    $("storeCards").scrollBy({ left: -500, behavior: "smooth" });
+};
+
+$("slideRightBtn").onclick = () => {
+    $("storeCards").scrollBy({ left: 500, behavior: "smooth" });
+};
+
 $("radius").onclick = (e) => {
     const b = e.target.closest("[data-r]");
     if (b) setRadius(+b.dataset.r);
@@ -583,17 +694,19 @@ if (segEl) {
         if (!b) return;
         $("showcaseRoot").dataset.view = b.dataset.v;
         $("btnViewList").className = b.dataset.v === 'list'
-            ? "px-3.5 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
-            : "px-3.5 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
+            ? "px-3 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
+            : "px-3 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
         $("btnViewMap").className = b.dataset.v === 'map'
-            ? "px-3.5 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
-            : "px-3.5 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
+            ? "px-3 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
+            : "px-3 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
     };
 }
 
 $("list").onclick = (e) => {
     if (e.target.id === "widen") {
         S.q = ""; $("q").value = "";
+        S.storeQuery = ""; $("storeSearchInput").value = "";
+        $("clearStoreSearchBtn").classList.add("hidden");
         S.cat = ""; $("cat").value = "";
         S.storeId = 0;
         setRadius(0);
