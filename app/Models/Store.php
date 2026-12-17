@@ -12,10 +12,15 @@ class Store extends Model
         'user_id',
         'nama_toko',
         'alamat_koordinat',
+        'latitude',
+        'longitude',
         'nomor_legalitas',
         'jarak_meter',
         'sudut_peta',
         'is_buka',
+        'jam_buka',
+        'jam_tutup',
+        'hari_operasional',
         'target_bulanan',
     ];
 
@@ -23,6 +28,8 @@ class Store extends Model
     {
         return [
             'is_buka' => 'boolean',
+            'latitude' => 'float',
+            'longitude' => 'float',
         ];
     }
 
@@ -50,5 +57,33 @@ class Store extends Model
     {
         $avg = $this->reviews()->avg('rating');
         return $avg ? round((float) $avg, 1) : 4.5;
+    }
+
+    public function jamKerjaLabel(): string
+    {
+        $buka = $this->jam_buka ?: '07:00';
+        $tutup = $this->jam_tutup ?: '22:00';
+        return "{$buka} - {$tutup} WIB";
+    }
+
+    /**
+     * Cek apakah warung sedang beroperasi berdasarkan status toko & jam kerja WIB saat ini.
+     */
+    public function isOperatingNow(): bool
+    {
+        if (! $this->is_buka) {
+            return false;
+        }
+
+        $buka = $this->jam_buka ?: '00:00';
+        $tutup = $this->jam_tutup ?: '23:59';
+        $nowTime = now()->format('H:i');
+
+        if ($buka <= $tutup) {
+            return $nowTime >= $buka && $nowTime <= $tutup;
+        }
+
+        // Mendukung warung buka lintas tengah malam (misal 18:00 - 02:00)
+        return $nowTime >= $buka || $nowTime <= $tutup;
     }
 }

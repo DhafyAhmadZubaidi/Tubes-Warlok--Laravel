@@ -4,17 +4,40 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Registrasi Akun — WarLok</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
-    </style>
+    @include('partials.theme-head')
 </head>
-<body class="bg-[#F5F5F5] text-[#2C3E50] min-h-screen flex items-center justify-center p-4 py-8">
+<body class="bg-[#F5F5F5] text-[#2C3E50] min-h-screen flex flex-col justify-between p-4">
 
-    <div class="w-full max-w-2xl space-y-5">
+    <!-- Top Bar: Waktu Live, Ukuran Font & Dark Mode -->
+    <div class="w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 py-2">
+        <div class="px-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold inline-flex items-center gap-2 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-[#E74C3C]">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            </svg>
+            <span class="warlok-live-date">{{ now()->translatedFormat('D, d F Y') }}</span>
+            <span class="text-gray-300">|</span>
+            <span class="warlok-live-time font-mono font-bold text-[#E74C3C]">{{ now()->format('H:i:s') }} WIB</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <div class="inline-flex items-center bg-white border border-gray-200 rounded-xl p-0.5 text-[11px] font-extrabold shadow-sm">
+                <button type="button" data-set-font="sm" onclick="setWarlokFontSize('sm')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A-</button>
+                <button type="button" data-set-font="md" onclick="setWarlokFontSize('md')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A</button>
+                <button type="button" data-set-font="lg" onclick="setWarlokFontSize('lg')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A+</button>
+                <button type="button" data-set-font="xl" onclick="setWarlokFontSize('xl')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A++</button>
+            </div>
+            <button type="button" onclick="toggleWarlokDarkMode()" class="p-2 rounded-xl bg-white border border-gray-200 text-[#2C3E50] hover:border-[#E74C3C] cursor-pointer shadow-sm" title="Tema Terang / Gelap">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 icon-theme-moon">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+                </svg>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-amber-400 icon-theme-sun hidden">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="w-full max-w-2xl mx-auto space-y-5 my-6">
         <!-- Header -->
         <div class="bg-white p-6 rounded-2xl border border-gray-200 flex items-center gap-4 shadow-sm">
             <div class="w-12 h-12 rounded-2xl bg-[#E74C3C] text-white flex items-center justify-center shrink-0 shadow">
@@ -23,9 +46,9 @@
                 </svg>
             </div>
             <div>
-                <h1 class="text-xl font-extrabold text-[#2C3E50]">Registrasi Multi-Peran & Pengajuan Toko</h1>
+                <h1 class="text-xl font-extrabold text-[#2C3E50]">Registrasi Akun Konsumen & Merchant</h1>
                 <p class="text-xs text-gray-500 mt-0.5">
-                    Pendaftaran Konsumen dan Merchant akan diverifikasi oleh Administrator sebelum akun diaktifkan.
+                    Akun langsung aktif setelah konfirmasi pendaftaran 2 tahap, dan peran akun dapat diubah kapan saja di Pengaturan Akun.
                 </p>
             </div>
         </div>
@@ -43,13 +66,17 @@
             </div>
         @endif
 
-        <!-- Form Registrasi Mengacu pada autentikasi.html (Tanpa Pilihan Admin) -->
+        <!-- Form Registrasi dengan Verifikasi 2 Tahap (Poin 6 & Poin 7) -->
         <div class="bg-white p-6 md:p-7 rounded-2xl border border-gray-200 shadow-sm">
-            <form action="{{ route('register.submit') }}" method="POST" class="space-y-4 text-xs">
+            <form action="{{ route('register.submit') }}" method="POST" class="space-y-4 text-xs"
+                  data-verify-type="register"
+                  data-verify-title="Verifikasi Pendaftaran Akun Baru"
+                  data-verify-message="Periksa kembali data akun dan peran yang Anda pilih. Akun akan langsung diaktifkan setelah konfirmasi ini."
+                  data-verify-button="Ya, Daftarkan & Aktifkan Akun">
                 @csrf
 
                 <div>
-                    <label for="roleSelect" class="block font-bold mb-1.5 text-[#2C3E50]">Pilih Peran Pengguna (User Role)</label>
+                    <label for="roleSelect" class="block font-bold mb-1.5 text-[#2C3E50]">Pilih Peran Pengguna Awal (Dapat Diubah di Pengaturan Akun)</label>
                     <select
                         id="roleSelect"
                         name="role"
@@ -60,7 +87,7 @@
                             1. Konsumen (Mahasiswa / Pembeli Sekitar Kos)
                         </option>
                         <option value="merchant" {{ old('role') === 'merchant' ? 'selected' : '' }}>
-                            2. Pemilik Toko / Pedagang (Merchant)
+                            2. Pemilik Toko / Pedagang (Merchant Warung)
                         </option>
                     </select>
                 </div>
@@ -72,7 +99,7 @@
                             type="text"
                             name="name"
                             value="{{ old('name') }}"
-                            placeholder="Contoh: Siti Aminah / Rakha Abdillah"
+                            placeholder="Contoh: Siti Aminah / Dhafy"
                             required
                             class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none"
                         />
@@ -83,7 +110,7 @@
                             type="text"
                             name="username"
                             value="{{ old('username') }}"
-                            placeholder="Contoh: warung_berkah / rakha22"
+                            placeholder="Contoh: warung_berkah / dhafy22"
                             required
                             class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none"
                         />
@@ -126,40 +153,47 @@
 
                 <!-- Field Khusus Merchant -->
                 <div id="merchantOnlyFields" class="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-[#fdecea]/50 border border-[#E74C3C]/20 hidden">
-                    <div class="md:col-span-2">
+                    <div>
                         <label class="block font-bold mb-1.5 text-[#E74C3C]">Nama Toko Fisik</label>
                         <input
                             type="text"
                             id="inputNamaToko"
                             name="nama_toko"
                             value="{{ old('nama_toko') }}"
-                            placeholder="Contoh: Toko Sembako Berkah Jaya"
+                            placeholder="Contoh: Warung Sembako Berkah"
                             class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
                         />
                     </div>
                     <div>
-                        <label class="block font-bold mb-1.5 text-[#E74C3C]">Radius dari Kampus (Meter)</label>
+                        <label class="block font-bold mb-1.5 text-[#E74C3C]">Jam Buka Awal</label>
                         <input
-                            type="number"
-                            name="jarak_meter"
-                            value="{{ old('jarak_meter', 190) }}"
-                            min="20"
-                            max="10000"
+                            type="time"
+                            name="jam_buka"
+                            value="{{ old('jam_buka', '07:00') }}"
+                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
+                        />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1.5 text-[#E74C3C]">Jam Tutup</label>
+                        <input
+                            type="time"
+                            name="jam_tutup"
+                            value="{{ old('jam_tutup', '22:00') }}"
                             class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
                         />
                     </div>
                 </div>
 
-                <!-- Alamat & Berkas Legalitas / Identitas -->
+                <!-- Alamat & Identitas -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label id="labelAlamat" class="block font-bold mb-1.5">Alamat Lengkap & Koordinat Lokasi</label>
+                        <label id="labelAlamat" class="block font-bold mb-1.5">Alamat Kos / Tempat Tinggal</label>
                         <input
                             type="text"
                             id="inputAlamat"
                             name="alamat"
                             value="{{ old('alamat') }}"
-                            placeholder="Contoh: Jl. Telekomunikasi No. 14 (-6.9740, 107.6308)"
+                            placeholder="Contoh: Jl. Telekomunikasi No. 14, Bojongsoang"
                             required
                             class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none"
                         />
@@ -179,18 +213,20 @@
                 </div>
 
                 <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl transition cursor-pointer shadow-sm">
-                    Simpan Profil & Ajukan Verifikasi Akun
+                    Daftar & Aktifkan Akun Sekarang
                 </button>
             </form>
 
             <div class="pt-4 mt-4 border-t border-gray-100 text-center text-xs">
-                <span class="text-gray-500">Sudah memiliki akun terverifikasi?</span>
+                <span class="text-gray-500">Sudah memiliki akun terdaftar?</span>
                 <a href="{{ route('login') }}" class="font-bold text-[#E74C3C] hover:underline ml-1">
                     Kembali ke Halaman Login
                 </a>
             </div>
         </div>
     </div>
+
+    <div></div>
 
     <script>
         function sesuaikanFormRole() {
@@ -206,9 +242,9 @@
             if (role === 'merchant') {
                 merchantBox.classList.remove('hidden');
                 inputNamaToko.required = true;
-                labelNama.textContent = 'Nama Pengguna / Pemilik';
-                labelAlamat.textContent = 'Alamat Lengkap & Koordinat Lokasi (Geolokasi)';
-                inputAlamat.placeholder = 'Jl. Telekomunikasi No. 14 (-6.9740, 107.6308)';
+                labelNama.textContent = 'Nama Pengguna / Pemilik Toko';
+                labelAlamat.textContent = 'Alamat Lengkap Lokasi Toko';
+                inputAlamat.placeholder = 'Jl. Telekomunikasi No. 14, Bojongsoang';
                 labelIdentitas.textContent = 'Nomor Berkas Legalitas (KTP / NIB / Surat Usaha)';
                 inputIdentitas.placeholder = 'Contoh: NIB-32041100482';
             } else {
@@ -223,5 +259,6 @@
         }
         sesuaikanFormRole();
     </script>
+    @include('partials.ui-widgets')
 </body>
 </html>

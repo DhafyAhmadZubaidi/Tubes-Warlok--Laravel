@@ -4,33 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@yield('title', 'WarLok Dasbor')</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: #F5F5F5;
-            color: #2C3E50;
-            -webkit-font-smoothing: antialiased;
-        }
-        .card-bubble {
-            background: #FFFFFF;
-            border-radius: 28px;
-            border: 1px solid #E2E8F0;
-            box-shadow: 0 4px 20px -2px rgba(44, 62, 80, 0.05);
-        }
-        .bar-stripes {
-            background: repeating-linear-gradient(
-                45deg,
-                #F1F5F9,
-                #F1F5F9 6px,
-                #E2E8F0 6px,
-                #E2E8F0 12px
-            );
-        }
-    </style>
+    @include('partials.theme-head')
     @stack('styles')
 </head>
 <body class="bg-[#F5F5F5] text-[#2C3E50]">
@@ -48,18 +22,15 @@
         default => 'Halo, ' . $currentUser->name,
     };
     $displaySub = match($currentUser->role) {
-        'admin' => 'Pemantauan integritas ekosistem dan verifikasi pendaftaran akun WarLok',
-        'merchant' => 'Ringkasan performa dan operasional kios harian',
+        'admin' => 'Pengelolaan pengguna, pengaturan role akun, dan pemantauan ekosistem WarLok',
+        'merchant' => 'Ringkasan performa, jam operasional, dan pengelolaan toko harian',
         default => 'Pilih warung lokal di sekitar kamu, belanja kebutuhan harian, dan reservasi ambil di tempat',
     };
-    $searchAction = match($currentUser->role) {
-        'admin' => route('admin.verifikasi'),
-        'merchant' => route('merchant.inventaris'),
-        default => route('konsumen.showcase'),
-    };
+    $profilRoute = $currentUser->isMerchant() ? route('merchant.profil') : route('konsumen.profil');
     $navCartQty = ($currentUser->isKonsumen() && \Illuminate\Support\Facades\Schema::hasTable('cart_items'))
         ? (int) $currentUser->cartItems()->sum('jumlah')
         : 0;
+    $avatarUrl = $currentUser->avatarUrl();
 @endphp
 
 <div class="min-h-screen flex flex-col lg:flex-row">
@@ -80,16 +51,15 @@
                 </div>
             </div>
 
-            <!-- Kartu Info Peran Pengguna Aktif -->
+            <!-- Kartu Ringkas Role Aktif -->
             <div class="my-4 bg-slate-800 p-3 rounded-xl border border-slate-700/80">
-                <p class="text-[10px] text-gray-400 uppercase font-bold mb-1">Peran Pengguna Aktif</p>
+                <p class="text-[10px] text-gray-400 uppercase font-bold mb-1">Akun Aktif</p>
                 <p class="text-xs font-bold text-white truncate">{{ $currentUser->name }}</p>
-                <p class="text-[11px] text-gray-400 truncate">{{ '@' . $currentUser->username }}</p>
                 <div class="mt-2 flex items-center gap-1.5">
                     <span class="px-2 py-0.5 rounded bg-[#E74C3C] text-[10px] font-bold uppercase text-white">{{ $currentUser->role }}</span>
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                        <span>Terverifikasi</span>
+                        <span>Aktif</span>
                     </span>
                 </div>
             </div>
@@ -108,9 +78,9 @@
                     <a href="{{ route('admin.verifikasi') }}"
                        class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('admin.verifikasi*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
                         </svg>
-                        <span>Verifikasi Akun & Toko</span>
+                        <span>Kelola Akun & User Role</span>
                     </a>
                 @endif
 
@@ -128,7 +98,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
                         </svg>
-                        <span>Showcase & Radius</span>
+                        <span>Showcase & Peta Warung</span>
                     </a>
                     <a href="{{ route('konsumen.reservasi') }}"
                        class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 transition {{ request()->routeIs('konsumen.reservasi*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
@@ -150,13 +120,6 @@
                         </svg>
                         <span>Ulasan Komunitas</span>
                     </a>
-                    <a href="{{ route('konsumen.profil') }}"
-                       class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('konsumen.profil*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
-                        </svg>
-                        <span>Profil & Identitas</span>
-                    </a>
                 @endif
 
                 @if($currentUser->isMerchant())
@@ -167,12 +130,13 @@
                         </svg>
                         <span>Overview (Dashboard)</span>
                     </a>
+                    <!-- Poin 5: Kelola Stok diganti menjadi Kelola Toko -->
                     <a href="{{ route('merchant.inventaris') }}"
                        class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('merchant.inventaris*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72" />
                         </svg>
-                        <span>Kelola Stok (Inventaris)</span>
+                        <span>Kelola Toko</span>
                     </a>
                     <a href="{{ route('merchant.reservasi') }}"
                        class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('merchant.reservasi*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
@@ -188,86 +152,169 @@
                         </svg>
                         <span>Review Ulasan Toko</span>
                     </a>
-                    <a href="{{ route('merchant.profil') }}"
-                       class="w-full text-left px-4 py-2.5 rounded-xl text-xs flex items-center gap-2.5 transition {{ request()->routeIs('merchant.profil*') ? 'font-bold bg-white text-[#2C3E50]' : 'font-medium text-gray-300 hover:bg-white/10' }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
-                        </svg>
-                        <span>Verifikasi & Profil Toko</span>
-                    </a>
                 @endif
             </nav>
         </div>
 
-        <!-- Bagian Bawah Sidebar: Logout & Kartu Bantuan -->
-        <div class="pt-4 border-t border-slate-600 mt-6 space-y-3">
-            <form action="{{ route('logout') }}" method="POST">
-                @csrf
-                <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-                    </svg>
-                    <span>Logout Keluar</span>
-                </button>
-            </form>
+        <!-- Poin 8: Logout & Bantuan Warung di Sidebar HANYA untuk Admin (Konsumen & Merchant pindah ke pojok kanan atas) -->
+        @if($currentUser->isAdmin())
+            <div class="pt-4 border-t border-slate-600 mt-6 space-y-3">
+                <form action="{{ route('logout') }}" method="POST"
+                      data-verify-title="Konfirmasi Logout Admin"
+                      data-verify-message="Apakah Anda yakin ingin keluar dari sesi Administrator WarLok?"
+                      data-verify-button="Ya, Logout Sekarang">
+                    @csrf
+                    <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                        </svg>
+                        <span>Logout Keluar</span>
+                    </button>
+                </form>
 
-            <div class="bg-slate-800 p-3 rounded-xl flex items-center gap-3">
-                <span class="w-8 h-8 rounded-full bg-[#E74C3C] flex items-center justify-center text-white shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
-                    </svg>
-                </span>
-                <div>
-                    <p class="text-xs font-bold">Bantuan Warung</p>
-                    <p class="text-[10px] text-gray-400">Hubungi Admin 24/7</p>
-                </div>
+                <button type="button" onclick="openBantuanWarung()" class="w-full text-left bg-slate-800 hover:bg-slate-700 p-3 rounded-xl flex items-center gap-3 cursor-pointer transition">
+                    <span class="w-8 h-8 rounded-full bg-[#E74C3C] flex items-center justify-center text-white shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
+                        </svg>
+                    </span>
+                    <div>
+                        <p class="text-xs font-bold">Bantuan Warung</p>
+                        <p class="text-[10px] text-gray-400">Layanan Sistem 24/7</p>
+                    </div>
+                </button>
             </div>
-        </div>
+        @else
+            <div class="pt-4 border-t border-slate-700/80 mt-6">
+                <p class="text-[10px] text-slate-400 leading-relaxed px-1">
+                    Pengaturan Profil, Role Akun, Bantuan Warung, dan Logout tersedia pada menu foto profil di pojok kanan atas.
+                </p>
+            </div>
+        @endif
     </aside>
 
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN BLADE) ================= -->
     <div class="flex-1 flex flex-col min-h-screen min-w-0">
 
-        <!-- Header Atas -->
-        <header class="bg-white border-b border-gray-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <!-- Header Atas dengan Ukuran Font, Dark Mode, Waktu Live, & Dropdown Profil -->
+        <header class="bg-white border-b border-gray-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
             <div>
-                <h2 class="text-base font-bold text-[#2C3E50]">{{ $displayGreeting }}</h2>
+                <h2 class="text-base font-extrabold text-[#2C3E50]">{{ $displayGreeting }}</h2>
                 <p class="text-xs text-gray-500">{{ $displaySub }}</p>
             </div>
-            <div class="flex items-center gap-3">
-                <form action="{{ $searchAction }}" method="GET" class="relative hidden sm:flex items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-400 absolute left-3.5 pointer-events-none">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+
+                <!-- Poin 3: Waktu Live + Tanggal, Bulan, dan Tahun -->
+                <div class="px-3 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-xl text-xs font-semibold inline-flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-[#E74C3C] shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                     </svg>
-                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari barang, warung..." class="pl-9 pr-4 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-full text-xs w-52 focus:outline-none focus:border-[#2C3E50]" />
-                </form>
+                    <span class="warlok-live-date hidden sm:inline">{{ now()->translatedFormat('D, d F Y') }}</span>
+                    <span class="hidden sm:inline text-gray-400">|</span>
+                    <span class="warlok-live-time font-mono font-bold text-[#E74C3C]">{{ now()->format('H:i:s') }} WIB</span>
+                </div>
+
+                <!-- Poin 1: Pengatur Ukuran Font (A-, A, A+, A++) -->
+                <div class="inline-flex items-center bg-[#F5F5F5] border border-gray-300 rounded-xl p-0.5 text-[11px] font-extrabold" role="group" aria-label="Ukuran Font">
+                    <button type="button" data-set-font="sm" onclick="setWarlokFontSize('sm')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Kecil">A-</button>
+                    <button type="button" data-set-font="md" onclick="setWarlokFontSize('md')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Normal">A</button>
+                    <button type="button" data-set-font="lg" onclick="setWarlokFontSize('lg')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Besar">A+</button>
+                    <button type="button" data-set-font="xl" onclick="setWarlokFontSize('xl')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Sangat Besar">A++</button>
+                </div>
+
+                <!-- Poin 2: Toggle Dark Mode -->
+                <button type="button" onclick="toggleWarlokDarkMode()" class="p-2 rounded-xl bg-[#F5F5F5] border border-gray-300 text-[#2C3E50] hover:border-[#E74C3C] cursor-pointer transition" title="Ganti Tema Terang / Gelap">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 icon-theme-moon">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+                    </svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-amber-400 icon-theme-sun hidden">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+                    </svg>
+                </button>
 
                 @if($currentUser->isKonsumen())
-                    <!-- Notifikasi Simple Keranjang Reservasi di Header -->
+                    <!-- Notifikasi Simple Keranjang Reservasi -->
                     <a href="{{ route('konsumen.reservasi') }}"
                        id="headerCartLink"
-                       class="relative px-3 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-2 transition {{ $navCartQty > 0 ? 'bg-[#fdecea] border-[#E74C3C]/30 text-[#E74C3C]' : 'bg-[#F5F5F5] border-gray-300 text-[#2C3E50] hover:border-[#2C3E50]' }}"
+                       class="relative px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition {{ $navCartQty > 0 ? 'bg-[#fdecea] border-[#E74C3C]/30 text-[#E74C3C]' : 'bg-[#F5F5F5] border-gray-300 text-[#2C3E50] hover:border-[#2C3E50]' }}"
                        title="Keranjang Reservasi Barang">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" />
                         </svg>
                         <span id="headerCartText">{{ $navCartQty > 0 ? $navCartQty . ' di Reservasi' : 'Reservasi' }}</span>
                         <span id="headerCartDot" class="{{ $navCartQty > 0 ? 'block' : 'hidden' }} absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#E74C3C] ring-2 ring-white"></span>
                     </a>
                 @endif
 
-                <span class="px-3 py-1.5 bg-[#F5F5F5] border border-gray-300 rounded-lg text-xs font-semibold hidden md:inline-flex items-center gap-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-[#2C3E50]">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-                    </svg>
-                    <span>{{ now()->translatedFormat('d M Y') }}</span>
-                </span>
+                <!-- Poin 8: Foto Profil Pojok Kanan Atas (Dropdown Profil, Bantuan Warung, Logout untuk Semua User Kecuali Admin) -->
+                @if(! $currentUser->isAdmin())
+                    <div class="relative">
+                        <button type="button" id="topProfileDropdownBtn"
+                                class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[#F5F5F5] border border-gray-300 hover:border-[#E74C3C] cursor-pointer transition">
+                            @if($avatarUrl)
+                                <img src="{{ $avatarUrl }}" alt="{{ $currentUser->name }}" class="w-8 h-8 rounded-full object-cover border border-white">
+                            @else
+                                <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center text-xs font-extrabold">
+                                    {{ strtoupper(substr($currentUser->name, 0, 1)) }}
+                                </span>
+                            @endif
+                            <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[110px] truncate">{{ $currentUser->name }}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-500">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                            </svg>
+                        </button>
 
-                <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center" title="{{ $currentUser->name }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                    </svg>
-                </span>
+                        <!-- Menu Dropdown Pojok Kanan Atas -->
+                        <div id="topProfileDropdownMenu"
+                             class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-gray-200 shadow-xl py-2 z-50 text-xs">
+                            <div class="px-4 py-3 border-b border-gray-100">
+                                <p class="font-extrabold text-sm text-[#2C3E50] truncate">{{ $currentUser->name }}</p>
+                                <p class="text-gray-500 truncate">{{ '@' . $currentUser->username }} &bull; {{ $currentUser->email }}</p>
+                                <span class="inline-block mt-1.5 px-2 py-0.5 rounded bg-[#fdecea] text-[#E74C3C] text-[10px] font-extrabold uppercase">
+                                    Peran: {{ $currentUser->role }}
+                                </span>
+                            </div>
+
+                            <div class="py-1.5">
+                                <a href="{{ $profilRoute }}" class="px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold transition">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                                    </svg>
+                                    <span>Profil, Identitas & Role Akun</span>
+                                </a>
+
+                                <button type="button" onclick="openBantuanWarung()" class="w-full text-left px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold cursor-pointer transition">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
+                                    </svg>
+                                    <span>Bantuan Warung 24/7</span>
+                                </button>
+                            </div>
+
+                            <div class="pt-1.5 border-t border-gray-100 px-2">
+                                <form action="{{ route('logout') }}" method="POST"
+                                      data-verify-title="Konfirmasi Logout Akun"
+                                      data-verify-message="Apakah Anda yakin ingin keluar dari akun WarLok sekarang?"
+                                      data-verify-button="Ya, Logout">
+                                    @csrf
+                                    <button type="submit" class="w-full px-3 py-2 rounded-xl text-[#E74C3C] hover:bg-[#fdecea] font-extrabold flex items-center gap-2.5 cursor-pointer transition">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                                        </svg>
+                                        <span>Logout Keluar</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @else
+                    <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center" title="{{ $currentUser->name }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                        </svg>
+                    </span>
+                @endif
             </div>
         </header>
 
@@ -311,6 +358,7 @@
     </div>
 </div>
 
+@include('partials.ui-widgets')
 @stack('scripts')
 </body>
 </html>

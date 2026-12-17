@@ -23,6 +23,7 @@ class User extends Authenticatable
         'status_verifikasi',
         'alamat',
         'no_identitas',
+        'foto_profil',
         'catatan_verifikasi',
     ];
 
@@ -77,5 +78,16 @@ class User extends Authenticatable
     public function isApproved(): bool
     {
         return $this->status_verifikasi === 'approved';
+    }
+
+    public function avatarUrl(): ?string
+    {
+        if (! $this->foto_profil) {
+            return null;
+        }
+        if (str_starts_with($this->foto_profil, 'http://') || str_starts_with($this->foto_profil, 'https://')) {
+            return $this->foto_profil;
+        }
+        return asset($this->foto_profil);
     }
 }

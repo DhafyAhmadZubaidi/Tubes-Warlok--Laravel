@@ -39,4 +39,24 @@ class Product extends Model
     {
         return $this->hasMany(Reservation::class);
     }
+
+    /**
+     * Mendukung foto dari upload JPG/PNG lokal, link URL eksternal, maupun katalog bawaan.
+     */
+    public function imageUrl(): string
+    {
+        if (! $this->gambar) {
+            return '';
+        }
+
+        if (str_starts_with($this->gambar, 'http://') || str_starts_with($this->gambar, 'https://')) {
+            return $this->gambar;
+        }
+
+        if (str_starts_with($this->gambar, 'uploads/')) {
+            return asset($this->gambar);
+        }
+
+        return asset('images/' . rawurlencode($this->gambar));
+    }
 }
