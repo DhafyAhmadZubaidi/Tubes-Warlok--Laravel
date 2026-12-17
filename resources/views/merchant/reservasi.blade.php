@@ -80,7 +80,10 @@
                                 Terima
                             </button>
                         </form>
-                        <form action="{{ route('merchant.reservasi.update', $res) }}" method="POST">
+                        <form action="{{ route('merchant.reservasi.update', $res) }}" method="POST"
+                              data-verify-title="Verifikasi Penolakan Reservasi"
+                              data-verify-message="Reservasi {{ $res->kode_reservasi }} milik {{ $res->user->name ?? 'Konsumen' }} akan ditolak dan stok dikembalikan ke toko."
+                              data-verify-button="Ya, Tolak Reservasi">
                             @csrf
                             @method('PATCH')
                             <input type="hidden" name="aksi" value="tolak">

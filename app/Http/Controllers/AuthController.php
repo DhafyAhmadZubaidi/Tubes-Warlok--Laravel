@@ -48,17 +48,15 @@ class AuthController extends Controller
                 ->withErrors(['username' => 'Username atau password yang Anda masukkan salah.']);
         }
 
-        if ($user->status_verifikasi === 'pending') {
+        if ($user->status_verifikasi === 'rejected') {
+            $catatan = $user->catatan_verifikasi ? ' Catatan: ' . $user->catatan_verifikasi : '';
             return back()
                 ->withInput($request->only('username'))
-                ->withErrors(['username' => 'Akun Anda sedang menunggu verifikasi Admin. Silakan login kembali setelah disetujui.']);
+                ->withErrors(['username' => 'Akun Anda sedang dinonaktifkan oleh Admin.' . $catatan]);
         }
 
-        if ($user->status_verifikasi === 'rejected') {
-            $catatan = $user->catatan_verifikasi ? ' Alasan: ' . $user->catatan_verifikasi : '';
-            return back()
-                ->withInput($request->only('username'))
-                ->withErrors(['username' => 'Maaf, pendaftaran akun Anda ditolak oleh Admin.' . $catatan]);
+        if ($user->status_verifikasi !== 'approved') {
+            $user->update(['status_verifikasi' => 'approved']);
         }
 
         Auth::login($user, $request->boolean('remember'));
@@ -91,38 +89,50 @@ class AuthController extends Controller
 
         if ($request->input('role') === 'merchant') {
             $rules['nama_toko'] = ['required', 'string', 'max:255'];
-            $rules['jarak_meter'] = ['nullable', 'integer', 'min:20', 'max:10000'];
+            $rules['jam_buka'] = ['nullable', 'string', 'max:10'];
+            $rules['jam_tutup'] = ['nullable', 'string', 'max:10'];
         }
 
         $validated = $request->validate($rules);
 
+        // Poin 7: Pendaftaran Konsumen & Merchant langsung aktif tanpa menunggu verifikasi Admin
         $user = User::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
-            'status_verifikasi' => 'pending',
+            'status_verifikasi' => 'approved',
             'alamat' => $validated['alamat'],
             'no_identitas' => $validated['no_identitas'],
         ]);
 
         if ($user->role === 'merchant') {
+            $lat = -6.9733 + (rand(-35, 35) / 10000);
+            $lng = 107.6305 + (rand(-35, 35) / 10000);
+
             Store::create([
                 'user_id' => $user->id,
                 'nama_toko' => $validated['nama_toko'],
                 'alamat_koordinat' => $validated['alamat'],
+                'latitude' => $lat,
+                'longitude' => $lng,
                 'nomor_legalitas' => $validated['no_identitas'],
-                'jarak_meter' => $validated['jarak_meter'] ?? rand(120, 850),
+                'jarak_meter' => rand(120, 650),
                 'sudut_peta' => rand(20, 340),
                 'is_buka' => true,
+                'jam_buka' => $validated['jam_buka'] ?? '07:00',
+                'jam_tutup' => $validated['jam_tutup'] ?? '22:00',
+                'hari_operasional' => 'Senin - Minggu',
                 'target_bulanan' => 20000000,
             ]);
         }
 
-        return redirect()
-            ->route('login')
-            ->with('success', 'Registrasi berhasil dikirim. Akun Anda berstatus menunggu verifikasi Admin sebelum dapat digunakan login.');
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return $this->redirectByRole($user)
+            ->with('success', 'Registrasi berhasil dan akun Anda langsung aktif.');
     }
 
     public function logout(Request $request): RedirectResponse

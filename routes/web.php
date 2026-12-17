@@ -6,12 +6,6 @@ use App\Http\Controllers\KonsumenController;
 use App\Http\Controllers\MerchantController;
 use Illuminate\Support\Facades\Route;
 
-/*
-|--------------------------------------------------------------------------
-| WarLok Multi-Role Web Routes
-|--------------------------------------------------------------------------
-*/
-
 Route::get('/', [AuthController::class, 'home'])->name('home');
 
 // ================= AUTENTIKASI (LOGIN, REGISTER, LOGOUT) =================
@@ -19,7 +13,6 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 
-    // Registrasi hanya untuk Konsumen & Merchant (Admin tidak ada registrasi)
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
 });
@@ -36,6 +29,7 @@ Route::prefix('admin')
         Route::get('/', fn () => redirect()->route('admin.dashboard'));
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::get('/verifikasi', [AdminController::class, 'verifikasi'])->name('verifikasi');
+        Route::patch('/users/{user}/role', [AdminController::class, 'updateRole'])->name('users.role');
         Route::patch('/verifikasi/{user}/approve', [AdminController::class, 'approve'])->name('verifikasi.approve');
         Route::patch('/verifikasi/{user}/reject', [AdminController::class, 'reject'])->name('verifikasi.reject');
     });
@@ -65,6 +59,7 @@ Route::prefix('konsumen')
         Route::post('/ulasan', [KonsumenController::class, 'storeUlasan'])->name('ulasan.store');
         Route::post('/ulasan/produk/{product}/vote', [KonsumenController::class, 'voteProduk'])->name('ulasan.vote');
 
+        // Profil, Identitas & Pengaturan Role Konsumen (Diakses dari Pojok Kanan Atas)
         Route::get('/profil', [KonsumenController::class, 'profil'])->name('profil');
         Route::put('/profil', [KonsumenController::class, 'updateProfil'])->name('profil.update');
     });
@@ -78,10 +73,13 @@ Route::prefix('merchant')
         Route::get('/dashboard', [MerchantController::class, 'dashboard'])->name('dashboard');
         Route::patch('/toko/toggle-buka', [MerchantController::class, 'toggleBuka'])->name('toko.toggle');
 
-        Route::get('/inventaris', [MerchantController::class, 'inventaris'])->name('inventaris');
-        Route::post('/inventaris', [MerchantController::class, 'storeProduk'])->name('inventaris.store');
-        Route::patch('/inventaris/{product}/toggle', [MerchantController::class, 'toggleProduk'])->name('inventaris.toggle');
-        Route::delete('/inventaris/{product}', [MerchantController::class, 'destroyProduk'])->name('inventaris.destroy');
+        // Kelola Toko (Pengaturan Jam Kerja, Lokasi Peta & Master Data Produk)
+        Route::get('/kelola-toko', [MerchantController::class, 'inventaris'])->name('inventaris');
+        Route::get('/inventaris', fn () => redirect()->route('merchant.inventaris'));
+        Route::put('/kelola-toko/operasional', [MerchantController::class, 'updateOperasional'])->name('toko.operasional');
+        Route::post('/kelola-toko/produk', [MerchantController::class, 'storeProduk'])->name('inventaris.store');
+        Route::patch('/kelola-toko/produk/{product}/toggle', [MerchantController::class, 'toggleProduk'])->name('inventaris.toggle');
+        Route::delete('/kelola-toko/produk/{product}', [MerchantController::class, 'destroyProduk'])->name('inventaris.destroy');
 
         Route::get('/reservasi', [MerchantController::class, 'reservasi'])->name('reservasi');
         Route::patch('/reservasi/{reservation}/status', [MerchantController::class, 'updateReservasi'])->name('reservasi.update');
@@ -89,6 +87,7 @@ Route::prefix('merchant')
         Route::get('/ulasan', [MerchantController::class, 'ulasan'])->name('ulasan');
         Route::patch('/ulasan/{review}/balas', [MerchantController::class, 'balasUlasan'])->name('ulasan.balas');
 
+        // Profil, Identitas & Pengaturan Role Merchant (Diakses dari Pojok Kanan Atas)
         Route::get('/profil', [MerchantController::class, 'profil'])->name('profil');
         Route::put('/profil', [MerchantController::class, 'updateProfil'])->name('profil.update');
     });

@@ -129,7 +129,7 @@
             </div>
 
             <a href="{{ route('merchant.inventaris') }}" class="block w-full py-3 bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold rounded-xl text-center transition">
-                Perbarui Stok di Menu Inventaris
+                Perbarui Data di Menu Kelola Toko
             </a>
         </div>
 

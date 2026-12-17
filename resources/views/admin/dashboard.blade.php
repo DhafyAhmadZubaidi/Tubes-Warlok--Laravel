@@ -3,21 +3,14 @@
 @section('title', 'WarLok — Dashboard Administrator')
 
 @section('content')
-@php
-    $totalTerdaftar = $stats['pending_total'] + $stats['approved_merchant'] + $stats['approved_konsumen'];
-    $rasioVerifikasi = $totalTerdaftar > 0
-        ? round((($stats['approved_merchant'] + $stats['approved_konsumen']) / $totalTerdaftar) * 100, 1)
-        : 100;
-@endphp
-
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
 
-    <!-- CARD 1: KARTU INTEGRITAS SISTEM ADMIN (COL-SPAN-4) -->
+    <!-- CARD 1: KARTU MANAJEMEN EKOSISTEM ADMIN (COL-SPAN-4) -->
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between">
         <div>
             <div class="flex items-center justify-between mb-4">
                 <span class="text-xs font-bold tracking-wider text-slate-400 uppercase">Integritas Ekosistem</span>
-                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Sistem Aktif</span>
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Auto-Aktif</span>
             </div>
 
             <div class="rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg relative overflow-hidden">
@@ -28,20 +21,16 @@
                         <p class="text-base font-extrabold tracking-tight">WarLok Governance</p>
                     </div>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 text-[#ff8a7e]">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
                     </svg>
                 </div>
 
                 <div class="mb-4">
-                    <p class="text-xs text-slate-300 font-medium mb-1">Rasio Akun Terverifikasi</p>
-                    <div class="text-2xl font-extrabold tracking-tight">{{ $rasioVerifikasi }}%</div>
+                    <p class="text-xs text-slate-300 font-medium mb-1">Total Pengguna Terdaftar</p>
+                    <div class="text-2xl font-extrabold tracking-tight">{{ $stats['total_user'] }} Akun</div>
                     <div class="text-xs text-slate-300/90 font-medium mt-0.5">
-                        {{ $stats['approved_merchant'] }} Toko Aktif &bull; {{ $stats['approved_konsumen'] }} Konsumen Aktif
+                        {{ $stats['approved_merchant'] }} Merchant &bull; {{ $stats['approved_konsumen'] }} Konsumen
                     </div>
-                </div>
-
-                <div class="w-full bg-black/25 h-2 rounded-full overflow-hidden mb-4 p-0.5">
-                    <div class="bg-[#E74C3C] h-full rounded-full" style="width: {{ max(8, $rasioVerifikasi) }}%"></div>
                 </div>
 
                 <div class="flex justify-between items-center text-[11px] font-semibold tracking-wider text-slate-300 pt-2 border-t border-white/10">
@@ -53,11 +42,11 @@
 
         <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between">
             <div>
-                <p class="text-xs font-semibold text-slate-500">Menunggu Verifikasi</p>
-                <p class="text-xl font-extrabold text-[#2C3E50] mt-0.5">{{ $stats['pending_total'] }} Pendaftar</p>
+                <p class="text-xs font-semibold text-slate-500">Manajemen Peran</p>
+                <p class="text-sm font-extrabold text-[#2C3E50] mt-0.5">Konsumen & Merchant</p>
             </div>
             <a href="{{ route('admin.verifikasi') }}" class="bg-[#FDEAEA] text-[#E74C3C] hover:bg-red-100 px-3.5 py-2 rounded-full text-xs font-bold transition">
-                Tinjau Berkas
+                Kelola Role User
             </a>
         </div>
     </section>
@@ -66,23 +55,23 @@
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between">
         <div>
             <h3 class="font-extrabold text-[#2C3E50] text-base mb-1">Statistik Ekosistem WarLok</h3>
-            <p class="text-xs text-slate-400 font-medium mb-5">Aktivitas lintas peran dalam sistem</p>
+            <p class="text-xs text-slate-400 font-medium mb-5">Ringkasan aktivitas lintas peran dalam sistem</p>
 
             <div class="grid grid-cols-2 gap-3">
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase">Pending Toko</p>
-                    <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ $stats['pending_merchant'] }}</p>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Merchant Aktif</p>
+                    <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $stats['approved_merchant'] }}</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase">Pending Konsumen</p>
-                    <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ $stats['pending_konsumen'] }}</p>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Konsumen Aktif</p>
+                    <p class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['approved_konsumen'] }}</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p class="text-[11px] font-bold text-slate-400 uppercase">Total Reservasi</p>
                     <p class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['total_reservasi'] }}</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase">Ulasan & Laporan</p>
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Ulasan Masuk</p>
                     <p class="text-2xl font-extrabold text-[#E74C3C] mt-1">{{ $stats['total_ulasan'] }}</p>
                 </div>
             </div>
@@ -94,56 +83,40 @@
         </div>
     </section>
 
-    <!-- CARD 3: ANTREAN VERIFIKASI CEPAT (COL-SPAN-4) -->
+    <!-- CARD 3: PENGGUNA TERDAFTAR TERBARU (COL-SPAN-4) -->
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between">
         <div>
             <div class="flex items-center justify-between mb-2">
-                <h3 class="font-extrabold text-[#2C3E50] text-base">Antrean Verifikasi Akun</h3>
-                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FDEAEA] text-[#E74C3C]">
-                    {{ $stats['pending_total'] }} Baru
+                <h3 class="font-extrabold text-[#2C3E50] text-base">Akun Terdaftar Terbaru</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                    Langsung Aktif
                 </span>
             </div>
-            <p class="text-xs text-slate-400 font-medium mb-4">Pendaftaran Merchant dan Konsumen terbaru</p>
+            <p class="text-xs text-slate-400 font-medium mb-4">Pendaftaran baru tidak lagi tertahan verifikasi</p>
 
             <div class="space-y-2.5">
-                @forelse($pengajuanTerbaru as $p)
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-[#2C3E50]">
+                @forelse($penggunaTerbaru as $p)
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="font-bold text-[#2C3E50] truncate">
                                 {{ $p->role === 'merchant' ? ($p->store->nama_toko ?? $p->name) : $p->name }}
-                            </span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {{ $p->role === 'merchant' ? 'bg-[#2C3E50] text-white' : 'bg-indigo-100 text-indigo-700' }}">
-                                {{ $p->role }}
-                            </span>
+                            </p>
+                            <p class="text-gray-500 truncate">{{ '@' . $p->username }}</p>
                         </div>
-                        <p class="text-gray-500 truncate">Berkas: {{ $p->store->nomor_legalitas ?? $p->no_identitas }}</p>
-                        <div class="flex gap-2">
-                            <form action="{{ route('admin.verifikasi.approve', $p) }}" method="POST" class="flex-1">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="w-full py-1.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg cursor-pointer">
-                                    Setujui
-                                </button>
-                            </form>
-                            <form action="{{ route('admin.verifikasi.reject', $p) }}" method="POST" class="flex-1">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="w-full py-1.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-lg cursor-pointer">
-                                    Tolak
-                                </button>
-                            </form>
-                        </div>
+                        <span class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 {{ $p->role === 'merchant' ? 'bg-[#2C3E50] text-white' : 'bg-indigo-100 text-indigo-700' }}">
+                            {{ $p->role }}
+                        </span>
                     </div>
                 @empty
                     <div class="p-6 rounded-2xl bg-slate-50 text-center text-xs text-gray-500">
-                        Seluruh pendaftaran akun telah selesai diverifikasi.
+                        Belum ada pengguna terdaftar.
                     </div>
                 @endforelse
             </div>
         </div>
 
         <a href="{{ route('admin.verifikasi') }}" class="mt-4 w-full py-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition block">
-            Buka Panel Verifikasi Lengkap
+            Kelola Semua Pengguna & Role
         </a>
     </section>
 
@@ -151,10 +124,10 @@
     <section class="card-bubble p-6 lg:col-span-7">
         <div class="flex items-center justify-between mb-4">
             <div>
-                <h3 class="font-extrabold text-[#2C3E50] text-base">Daftar Toko Kelontong Terdaftar</h3>
-                <p class="text-xs text-slate-400 font-medium">Status verifikasi dan titik lokasi mitra warung</p>
+                <h3 class="font-extrabold text-[#2C3E50] text-base">Daftar Toko Kelontong & Jam Operasional</h3>
+                <p class="text-xs text-slate-400 font-medium">Titik lokasi dan jam kerja mitra warung aktif</p>
             </div>
-            <a href="{{ route('admin.verifikasi', ['role' => 'merchant']) }}" class="text-xs font-bold text-[#E74C3C] hover:underline">Kelola Toko</a>
+            <a href="{{ route('admin.verifikasi', ['role' => 'merchant']) }}" class="text-xs font-bold text-[#E74C3C] hover:underline">Lihat Merchant</a>
         </div>
 
         <div class="space-y-2.5">
@@ -168,11 +141,11 @@
                         </div>
                         <div>
                             <p class="font-bold text-[#2C3E50]">{{ $toko->nama_toko }}</p>
-                            <p class="text-gray-500">Pemilik: {{ $toko->user->name ?? '-' }} &bull; Radius {{ $toko->jarak_meter }}m</p>
+                            <p class="text-gray-500">Pemilik: {{ $toko->user->name ?? '-' }} &bull; Jam Kerja: {{ $toko->jamKerjaLabel() }}</p>
                         </div>
                     </div>
-                    <span class="px-3 py-1 rounded-full font-bold text-[11px] {{ ($toko->user->status_verifikasi ?? '') === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">
-                        {{ ($toko->user->status_verifikasi ?? '') === 'approved' ? 'Terverifikasi Aktif' : 'Menunggu Verifikasi' }}
+                    <span class="px-3 py-1 rounded-full font-bold text-[11px] {{ $toko->isOperatingNow() ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
+                        {{ $toko->isOperatingNow() ? 'Beroperasi' : 'Tutup' }}
                     </span>
                 </div>
             @endforeach

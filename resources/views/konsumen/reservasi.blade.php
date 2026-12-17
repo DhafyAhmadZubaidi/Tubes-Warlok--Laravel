@@ -9,7 +9,7 @@
     <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Keranjang Reservasi & Pembelian Warung Lokal</h2>
-            <p class="text-sm text-gray-500">Barang yang Anda pilih dari Showcase tersimpan di sini. Selesaikan checkout untuk mengunci stok sebelum diambil dan dibayar di warung.</p>
+            <p class="text-sm text-gray-500">Barang yang Anda pilih dari Showcase tersimpan di sini. Selesaikan checkout 2-tahap untuk mengunci stok sebelum diambil di warung.</p>
         </div>
         <a href="{{ route('konsumen.showcase') }}" class="px-4 py-2.5 bg-[#2C3E50] hover:bg-slate-700 text-white rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 transition">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
@@ -54,10 +54,12 @@
                 @php
                     $warung = $items->first()->store;
                     $subtotalWarung = $items->sum(fn ($i) => ($i->product->harga ?? 0) * $i->jumlah);
+                    $qtyWarung = $items->sum('jumlah');
+                    $isOperating = $warung ? $warung->isOperatingNow() : false;
                 @endphp
 
                 <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-                    <!-- Header Warung -->
+                    <!-- Header Warung + Jam Kerja -->
                     <div class="bg-slate-50 px-5 py-3.5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5">
                             <span class="w-8 h-8 rounded-xl bg-[#2C3E50] text-white flex items-center justify-center shrink-0">
@@ -70,13 +72,13 @@
                                     {{ $warung->nama_toko ?? 'Warung Lokal' }}
                                 </a>
                                 <p class="text-[11px] text-gray-500">
-                                    {{ $warung->alamat_koordinat ?? '' }} &bull; Radius {{ $warung->jarak_meter ?? 0 }}m
+                                    Jam Kerja: <b>{{ $warung ? $warung->jamKerjaLabel() : '-' }}</b> &bull; Radius {{ $warung->jarak_meter ?? 0 }}m
                                 </p>
                             </div>
                         </div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold text-[11px] {{ ($warung->is_buka ?? false) ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' }}">
-                            <span class="w-1.5 h-1.5 rounded-full {{ ($warung->is_buka ?? false) ? 'bg-emerald-500' : 'bg-red-500' }}"></span>
-                            <span>{{ ($warung->is_buka ?? false) ? 'Warung Buka' : 'Warung Tutup' }}</span>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold text-[11px] {{ $isOperating ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' }}">
+                            <span class="w-1.5 h-1.5 rounded-full {{ $isOperating ? 'bg-emerald-500' : 'bg-red-500' }}"></span>
+                            <span>{{ $isOperating ? 'Warung Buka' : 'Di Luar Jam Kerja / Tutup' }}</span>
                         </span>
                     </div>
 
@@ -91,8 +93,8 @@
                             <div class="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div class="flex items-center gap-3.5">
                                     <div class="w-16 h-16 rounded-xl bg-[#F5F5F5] border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
-                                        @if($prod?->gambar)
-                                            <img src="{{ asset('images/' . rawurlencode($prod->gambar)) }}" alt="{{ $prod->nama_produk }}" class="w-full h-full object-contain p-1">
+                                        @if($prod && $prod->imageUrl())
+                                            <img src="{{ $prod->imageUrl() }}" alt="{{ $prod->nama_produk }}" class="w-full h-full object-contain p-1">
                                         @else
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-7 h-7 text-slate-300">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
@@ -111,7 +113,6 @@
                                     </div>
                                 </div>
 
-                                <!-- Kontrol Jumlah & Hapus -->
                                 <div class="flex items-center gap-2 self-end sm:self-center">
                                     <div class="inline-flex items-center border border-gray-300 rounded-xl bg-[#F5F5F5] overflow-hidden">
                                         <form action="{{ route('konsumen.keranjang.update', $item) }}" method="POST">
@@ -145,8 +146,12 @@
                         @endforeach
                     </div>
 
-                    <!-- Checkout Spesifik Warung Ini -->
-                    <form action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="bg-slate-50 px-5 py-3.5 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3">
+                    <!-- Poin 6: Checkout Spesifik Warung Ini dengan Verifikasi 2 Tahap -->
+                    <form action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="bg-slate-50 px-5 py-3.5 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3"
+                          data-verify-title="Verifikasi Checkout & Kunci Reservasi"
+                          data-verify-message="Stok {{ $qtyWarung }} barang di {{ $warung->nama_toko ?? 'Warung' }} akan langsung dikunci sesuai durasi hold yang Anda pilih. Pastikan Anda datang ke warung tepat waktu."
+                          data-verify-summary="Warung: {{ $warung->nama_toko ?? '-' }} | Total Barang: {{ $qtyWarung }} item | Total Bayar: Rp {{ number_format($subtotalWarung, 0, ',', '.') }}"
+                          data-verify-button="Ya, Kunci Stok & Buat Tiket">
                         @csrf
                         <input type="hidden" name="store_id" value="{{ $storeId }}">
                         <div class="flex flex-wrap items-center gap-2">
@@ -165,7 +170,7 @@
                             <span class="font-extrabold text-sm text-[#2C3E50]">
                                 Total Warung: <span class="text-[#E74C3C]">Rp {{ number_format($subtotalWarung, 0, ',', '.') }}</span>
                             </span>
-                            <button type="submit" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
+                            <button type="submit" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm" {{ ! $isOperating ? 'disabled' : '' }}>
                                 Checkout Warung Ini
                             </button>
                         </div>
@@ -180,7 +185,7 @@
                     </div>
                     <h4 class="text-base font-extrabold text-[#2C3E50]">Keranjang Reservasi Masih Kosong</h4>
                     <p class="text-gray-500 max-w-md mx-auto">
-                        Pilih warung lokal pada peta radius di menu <b>Showcase & Radius</b>, lalu klik tombol <b>Simpan Reservasi</b> atau <b>Beli</b> pada barang yang ingin dipesan.
+                        Pilih warung lokal pada Peta Leaflet di menu <b>Showcase & Peta Warung</b>, lalu klik tombol <b>Simpan Reservasi</b> atau <b>Beli</b> pada barang yang ingin dipesan.
                     </p>
                     <div>
                         <a href="{{ route('konsumen.showcase') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl transition">
@@ -193,10 +198,10 @@
 
         <!-- Panel Ringkasan Checkout Semua Sekaligus (Col-Span-4) -->
         <div class="lg:col-span-4">
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4 lg:sticky lg:top-6">
+            <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4 lg:sticky lg:top-20">
                 <h3 class="text-base font-extrabold text-[#2C3E50]">Ringkasan Pembelian & Hold Stok</h3>
                 <p class="text-gray-500">
-                    Sistem WarLok mengunci stok barang pilihan Anda di warung lokal agar tidak kehabisan saat Anda berjalan ke lokasi.
+                    Checkout menggunakan verifikasi 2 tahap untuk memastikan kuota stok dan jumlah pesanan Anda akurat sebelum dikunci di warung.
                 </p>
 
                 <div class="p-4 bg-[#F5F5F5] rounded-xl space-y-2">
@@ -215,7 +220,11 @@
                 </div>
 
                 @if($cartTotalQty > 0)
-                    <form action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="space-y-3">
+                    <form action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="space-y-3"
+                          data-verify-title="Verifikasi Checkout Seluruh Keranjang"
+                          data-verify-message="Seluruh {{ $cartTotalQty }} barang dari {{ $cartGroupedByStore->count() }} warung di keranjang Anda akan dikunci stoknya untuk diambil langsung di masing-masing warung."
+                          data-verify-summary="Total Pesanan: {{ $cartTotalQty }} Barang ({{ $cartGroupedByStore->count() }} Warung) | Total Estimasi Bayar: Rp {{ number_format($cartTotalHarga, 0, ',', '.') }}"
+                          data-verify-button="Ya, Verifikasi & Kunci Semua Stok">
                         @csrf
                         <div>
                             <label class="block font-bold mb-1">Durasi Hold Ambil di Tempat</label>
@@ -291,7 +300,10 @@
 
                 @if(in_array($res->status, ['pending', 'ready']))
                     <div class="flex flex-wrap gap-2 shrink-0">
-                        <form action="{{ route('konsumen.reservasi.selesai', $res) }}" method="POST">
+                        <form action="{{ route('konsumen.reservasi.selesai', $res) }}" method="POST"
+                              data-verify-title="Konfirmasi Pengambilan & Pembayaran"
+                              data-verify-message="Konfirmasi bahwa Anda sudah menerima barang dan menyelesaikan pembayaran tiket {{ $res->kode_reservasi }} di warung."
+                              data-verify-button="Ya, Pesanan Selesai">
                             @csrf
                             @method('PATCH')
                             <button type="submit" class="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
@@ -302,7 +314,10 @@
                             </button>
                         </form>
 
-                        <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST" onsubmit="return confirm('Batalkan tiket reservasi {{ $res->kode_reservasi }}?')">
+                        <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST"
+                              data-verify-title="Verifikasi Pembatalan Reservasi"
+                              data-verify-message="Tiket reservasi {{ $res->kode_reservasi }} akan dibatalkan dan kuota stok dikembalikan ke etalase warung."
+                              data-verify-button="Ya, Batalkan Tiket">
                             @csrf
                             @method('PATCH')
                             <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">

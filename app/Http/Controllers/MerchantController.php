@@ -9,12 +9,17 @@ use App\Models\Store;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MerchantController extends Controller
 {
+    private const CAMPUS_LAT = -6.9733;
+    private const CAMPUS_LNG = 107.6305;
+
     private function currentStore(): Store
     {
         $user = Auth::user();
@@ -24,13 +29,30 @@ class MerchantController extends Controller
             [
                 'nama_toko' => 'Warung ' . $user->name,
                 'alamat_koordinat' => $user->alamat ?? 'Sekitar Kampus Telkom University',
-                'nomor_legalitas' => $user->no_identitas ?? 'NIB-PENDING',
+                'latitude' => -6.9740,
+                'longitude' => 107.6308,
+                'nomor_legalitas' => $user->no_identitas ?? 'NIB-TERDAFTAR',
                 'jarak_meter' => 200,
                 'sudut_peta' => 60,
                 'is_buka' => true,
+                'jam_buka' => '07:00',
+                'jam_tutup' => '22:00',
+                'hari_operasional' => 'Senin - Minggu',
                 'target_bulanan' => 20000000,
             ]
         );
+    }
+
+    private function calculateDistanceMeters(float $lat, float $lng): int
+    {
+        $earthRadius = 6371000;
+        $dLat = deg2rad($lat - self::CAMPUS_LAT);
+        $dLng = deg2rad($lng - self::CAMPUS_LNG);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad(self::CAMPUS_LAT)) * cos(deg2rad($lat))
+            * sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        return max(20, (int) round($earthRadius * $c));
     }
 
     public function dashboard(): View
@@ -98,6 +120,162 @@ class MerchantController extends Controller
         return back()->with('success', "Status operasional {$store->nama_toko} diubah menjadi {$status}.");
     }
 
+    /**
+     * Poin 5 & Poin 9: Halaman Kelola Toko (Pengaturan Jam Kerja, Lokasi Peta Leaflet & Master Produk)
+     */
+    public function inventaris(): View
+    {
+        $store = $this->currentStore();
+        $products = $store->products()->latest()->get();
+
+        return view('merchant.inventaris', compact('store', 'products'));
+    }
+
+    public function updateOperasional(Request $request): RedirectResponse
+    {
+        $store = $this->currentStore();
+
+        $validated = $request->validate([
+            'nama_toko' => ['required', 'string', 'max:255'],
+            'alamat_koordinat' => ['required', 'string', 'max:255'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'jam_buka' => ['required', 'string', 'max:10'],
+            'jam_tutup' => ['required', 'string', 'max:10'],
+            'hari_operasional' => ['required', 'string', 'max:100'],
+            'is_buka' => ['nullable', 'boolean'],
+            'target_bulanan' => ['nullable', 'integer', 'min:100000'],
+        ]);
+
+        $lat = (float) $validated['latitude'];
+        $lng = (float) $validated['longitude'];
+        $jarak = $this->calculateDistanceMeters($lat, $lng);
+
+        $store->update([
+            'nama_toko' => $validated['nama_toko'],
+            'alamat_koordinat' => $validated['alamat_koordinat'],
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'jarak_meter' => $jarak,
+            'jam_buka' => $validated['jam_buka'],
+            'jam_tutup' => $validated['jam_tutup'],
+            'hari_operasional' => $validated['hari_operasional'],
+            'is_buka' => $request->boolean('is_buka', true),
+            'target_bulanan' => $validated['target_bulanan'] ?? $store->target_bulanan,
+        ]);
+
+        return back()->with('success', "Pengaturan jam kerja ({$store->jamKerjaLabel()}) dan titik lokasi peta {$store->nama_toko} berhasil disimpan.");
+    }
+
+    /**
+     * Poin 10: Tambah / Update Produk dengan dukungan Upload File Foto JPG/PNG ATAU Link URL Gambar.
+     */
+    public function storeProduk(Request $request): RedirectResponse
+    {
+        $store = $this->currentStore();
+
+        $validated = $request->validate([
+            'product_id' => ['nullable', 'integer'],
+            'sku' => ['nullable', 'string', 'max:50'],
+            'nama_produk' => ['required', 'string', 'max:255'],
+            'kategori' => ['required', 'string', 'max:100'],
+            'satuan' => ['required', 'string', 'max:100'],
+            'harga' => ['required', 'integer', 'min:100'],
+            'stok' => ['required', 'integer', 'min:0'],
+            'stok_minimum' => ['nullable', 'integer', 'min:1'],
+            'foto_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'foto_url' => ['nullable', 'url', 'max:500'],
+            'gambar_katalog' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $gambarValue = null;
+
+        if ($request->hasFile('foto_file')) {
+            $uploadDir = public_path('uploads/products');
+            if (! File::exists($uploadDir)) {
+                File::makeDirectory($uploadDir, 0755, true);
+            }
+            $file = $request->file('foto_file');
+            $filename = 'prd_' . $store->id . '_' . time() . '_' . Str::random(5) . '.' . $file->getClientOriginalExtension();
+            $file->move($uploadDir, $filename);
+            $gambarValue = 'uploads/products/' . $filename;
+        } elseif (! empty($validated['foto_url'])) {
+            $gambarValue = trim($validated['foto_url']);
+        } elseif (! empty($validated['gambar_katalog'])) {
+            $gambarValue = $validated['gambar_katalog'];
+        }
+
+        if (! empty($validated['product_id'])) {
+            $product = Product::where('store_id', $store->id)->findOrFail($validated['product_id']);
+            $product->update([
+                'sku' => $validated['sku'] ?: $product->sku,
+                'nama_produk' => $validated['nama_produk'],
+                'kategori' => $validated['kategori'],
+                'satuan' => $validated['satuan'],
+                'harga' => $validated['harga'],
+                'stok' => $validated['stok'],
+                'stok_minimum' => $validated['stok_minimum'] ?? $product->stok_minimum,
+                'gambar' => $gambarValue !== null ? $gambarValue : $product->gambar,
+                'is_aktif' => $validated['stok'] > 0,
+            ]);
+
+            return redirect()
+                ->route('merchant.inventaris')
+                ->with('success', "Produk {$product->nama_produk} berhasil diperbarui.");
+        }
+
+        $sku = ! empty($validated['sku'])
+            ? strtoupper($validated['sku'])
+            : strtoupper(Str::substr(preg_replace('/[^A-Za-z]/', '', $validated['nama_produk']), 0, 3) ?: 'PRD') . '-' . rand(100, 999);
+
+        Product::create([
+            'store_id' => $store->id,
+            'sku' => $sku,
+            'nama_produk' => $validated['nama_produk'],
+            'kategori' => $validated['kategori'],
+            'satuan' => $validated['satuan'],
+            'harga' => $validated['harga'],
+            'stok' => $validated['stok'],
+            'stok_minimum' => $validated['stok_minimum'] ?? 5,
+            'gambar' => $gambarValue,
+            'is_aktif' => $validated['stok'] > 0,
+        ]);
+
+        return redirect()
+            ->route('merchant.inventaris')
+            ->with('success', 'Produk baru beserta foto berhasil ditambahkan ke toko.');
+    }
+
+    public function toggleProduk(Product $product): RedirectResponse
+    {
+        $store = $this->currentStore();
+
+        if ($product->store_id !== $store->id) {
+            abort(403, 'Anda tidak berhak mengubah produk toko lain.');
+        }
+
+        $product->update([
+            'is_aktif' => ! $product->is_aktif,
+        ]);
+
+        $label = $product->is_aktif ? 'Aktif (Tersedia)' : 'Nonaktif (Habis)';
+        return back()->with('success', "Status {$product->nama_produk} diubah menjadi {$label}.");
+    }
+
+    public function destroyProduk(Product $product): RedirectResponse
+    {
+        $store = $this->currentStore();
+
+        if ($product->store_id !== $store->id) {
+            abort(403, 'Anda tidak berhak menghapus produk toko lain.');
+        }
+
+        $nama = $product->nama_produk;
+        $product->delete();
+
+        return back()->with('success', "Produk {$nama} berhasil dihapus dari toko.");
+    }
+
     public function reservasi(Request $request): View
     {
         $store = $this->currentStore();
@@ -154,104 +332,6 @@ class MerchantController extends Controller
         return back();
     }
 
-    public function inventaris(): View
-    {
-        $store = $this->currentStore();
-        $products = $store->products()->latest()->get();
-
-        return view('merchant.inventaris', compact('store', 'products'));
-    }
-
-    public function storeProduk(Request $request): RedirectResponse
-    {
-        $store = $this->currentStore();
-
-        $validated = $request->validate([
-            'product_id' => ['nullable', 'integer'],
-            'sku' => ['nullable', 'string', 'max:50'],
-            'nama_produk' => ['required', 'string', 'max:255'],
-            'kategori' => ['required', 'string', 'max:100'],
-            'satuan' => ['required', 'string', 'max:100'],
-            'harga' => ['required', 'integer', 'min:100'],
-            'stok' => ['required', 'integer', 'min:0'],
-            'stok_minimum' => ['nullable', 'integer', 'min:1'],
-            'gambar' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        if (! empty($validated['product_id'])) {
-            $product = Product::where('store_id', $store->id)->findOrFail($validated['product_id']);
-            $product->update([
-                'sku' => $validated['sku'] ?: $product->sku,
-                'nama_produk' => $validated['nama_produk'],
-                'kategori' => $validated['kategori'],
-                'satuan' => $validated['satuan'],
-                'harga' => $validated['harga'],
-                'stok' => $validated['stok'],
-                'stok_minimum' => $validated['stok_minimum'] ?? $product->stok_minimum,
-                'gambar' => $validated['gambar'] ?: $product->gambar,
-                'is_aktif' => $validated['stok'] > 0,
-            ]);
-
-            return redirect()
-                ->route('merchant.inventaris')
-                ->with('success', "Produk {$product->nama_produk} berhasil diperbarui.");
-        }
-
-        $sku = ! empty($validated['sku'])
-            ? strtoupper($validated['sku'])
-            : strtoupper(Str::substr(preg_replace('/[^A-Za-z]/', '', $validated['nama_produk']), 0, 3) ?: 'PRD') . '-' . rand(100, 999);
-
-        Product::create([
-            'store_id' => $store->id,
-            'sku' => $sku,
-            'nama_produk' => $validated['nama_produk'],
-            'kategori' => $validated['kategori'],
-            'satuan' => $validated['satuan'],
-            'harga' => $validated['harga'],
-            'stok' => $validated['stok'],
-            'stok_minimum' => $validated['stok_minimum'] ?? 5,
-            'gambar' => $validated['gambar'] ?: null,
-            'is_aktif' => $validated['stok'] > 0,
-        ]);
-
-        return redirect()
-            ->route('merchant.inventaris')
-            ->with('success', 'Produk baru berhasil ditambahkan ke inventaris toko.');
-    }
-
-    public function toggleProduk(Product $product): RedirectResponse
-    {
-        $store = $this->currentStore();
-
-        if ($product->store_id !== $store->id) {
-            abort(403, 'Anda tidak berhak mengubah produk toko lain.');
-        }
-
-        $product->update([
-            'is_aktif' => ! $product->is_aktif,
-        ]);
-
-        $label = $product->is_aktif ? 'Aktif (Tersedia)' : 'Nonaktif (Habis)';
-        return back()->with('success', "Status {$product->nama_produk} diubah menjadi {$label}.");
-    }
-
-    public function destroyProduk(Product $product): RedirectResponse
-    {
-        $store = $this->currentStore();
-
-        if ($product->store_id !== $store->id) {
-            abort(403, 'Anda tidak berhak menghapus produk toko lain.');
-        }
-
-        $nama = $product->nama_produk;
-        $product->delete();
-
-        return back()->with('success', "Produk {$nama} berhasil dihapus dari inventaris.");
-    }
-
-    /**
-     * Merchant HANYA bisa me-review (meninjau & membalas) ulasan konsumen terhadap toko milik merchant ini.
-     */
     public function ulasan(): View
     {
         $store = $this->currentStore();
@@ -299,6 +379,9 @@ class MerchantController extends Controller
         return view('merchant.profil', compact('user', 'store'));
     }
 
+    /**
+     * Poin 7 & Poin 8: Pengaturan Profil, Foto Profil, & Penggantian User Role (Merchant <-> Konsumen)
+     */
     public function updateProfil(Request $request): RedirectResponse
     {
         $user = Auth::user();
@@ -307,28 +390,55 @@ class MerchantController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'nama_toko' => ['required', 'string', 'max:255'],
-            'alamat_koordinat' => ['required', 'string', 'max:255'],
+            'role' => ['required', 'in:merchant,konsumen'],
             'nomor_legalitas' => ['required', 'string', 'max:100'],
-            'jarak_meter' => ['required', 'integer', 'min:10', 'max:10000'],
-            'target_bulanan' => ['required', 'integer', 'min:100000'],
+            'alamat_koordinat' => ['required', 'string', 'max:255'],
+            'foto_profil_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'foto_profil_url' => ['nullable', 'url', 'max:500'],
+            'password_baru' => ['nullable', 'string', 'min:6'],
         ]);
 
-        $user->update([
+        $fotoProfil = $user->foto_profil;
+        if ($request->hasFile('foto_profil_file')) {
+            $dir = public_path('uploads/avatars');
+            if (! File::exists($dir)) {
+                File::makeDirectory($dir, 0755, true);
+            }
+            $file = $request->file('foto_profil_file');
+            $fname = 'av_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $fname);
+            $fotoProfil = 'uploads/avatars/' . $fname;
+        } elseif (! empty($validated['foto_profil_url'])) {
+            $fotoProfil = trim($validated['foto_profil_url']);
+        }
+
+        $updateData = [
             'name' => $validated['name'],
             'email' => $validated['email'],
+            'role' => $validated['role'],
             'alamat' => $validated['alamat_koordinat'],
             'no_identitas' => $validated['nomor_legalitas'],
-        ]);
+            'foto_profil' => $fotoProfil,
+            'status_verifikasi' => 'approved',
+        ];
+
+        if (! empty($validated['password_baru'])) {
+            $updateData['password'] = Hash::make($validated['password_baru']);
+        }
+
+        $user->update($updateData);
 
         $store->update([
-            'nama_toko' => $validated['nama_toko'],
             'alamat_koordinat' => $validated['alamat_koordinat'],
             'nomor_legalitas' => $validated['nomor_legalitas'],
-            'jarak_meter' => $validated['jarak_meter'],
-            'target_bulanan' => $validated['target_bulanan'],
         ]);
 
-        return back()->with('success', 'Data profil pemilik dan informasi toko fisik berhasil diperbarui.');
+        if ($validated['role'] === 'konsumen') {
+            return redirect()
+                ->route('konsumen.dashboard')
+                ->with('success', 'Pengaturan akun disimpan dan peran Anda berhasil dialihkan menjadi Konsumen.');
+        }
+
+        return back()->with('success', 'Profil, identitas, dan pengaturan akun Merchant berhasil diperbarui.');
     }
 }

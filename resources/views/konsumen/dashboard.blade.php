@@ -115,8 +115,8 @@
                     <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                         <div>
                             <p class="font-bold text-[#2C3E50]">{{ $t->nama_toko }}</p>
-                            <p class="text-gray-500 flex items-center gap-1.5 mt-0.5">
-                                <span>Radius {{ $t->jarak_meter }}m</span>
+                            <p class="text-gray-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+                                <span>{{ $t->jamKerjaLabel() }}</span>
                                 <span>&bull;</span>
                                 <span class="inline-flex items-center gap-0.5 text-amber-600 font-semibold">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
@@ -126,9 +126,9 @@
                                 </span>
                             </p>
                         </div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold {{ $t->is_buka ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' }}">
-                            <span class="w-1.5 h-1.5 rounded-full {{ $t->is_buka ? 'bg-emerald-600' : 'bg-red-500' }}"></span>
-                            <span>{{ $t->is_buka ? 'Buka' : 'Tutup' }}</span>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold {{ $t->isOperatingNow() ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600' }}">
+                            <span class="w-1.5 h-1.5 rounded-full {{ $t->isOperatingNow() ? 'bg-emerald-600' : 'bg-red-500' }}"></span>
+                            <span>{{ $t->isOperatingNow() ? 'Buka' : 'Tutup' }}</span>
                         </span>
                     </div>
                 @endforeach

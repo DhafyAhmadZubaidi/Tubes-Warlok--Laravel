@@ -12,6 +12,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -75,9 +77,15 @@ class KonsumenController extends Controller
                 'id' => $s->id,
                 'name' => $s->nama_toko,
                 'address' => $s->alamat_koordinat,
+                'lat' => (float) ($s->latitude ?: -6.9740),
+                'lng' => (float) ($s->longitude ?: 107.6308),
                 'dist' => (int) $s->jarak_meter,
-                'a' => (int) $s->sudut_peta,
-                'open' => $s->is_buka ? 1 : 0,
+                'open' => $s->isOperatingNow() ? 1 : 0,
+                'is_manual_open' => $s->is_buka ? 1 : 0,
+                'jam_buka' => $s->jam_buka ?: '07:00',
+                'jam_tutup' => $s->jam_tutup ?: '22:00',
+                'jam_kerja' => $s->jamKerjaLabel(),
+                'hari_operasional' => $s->hari_operasional ?: 'Senin - Minggu',
                 'rate' => $avgRating ? round((float) $avgRating, 1) : 4.5,
                 'review_count' => $s->reviews->count(),
                 'total_products' => $s->products->count(),
@@ -98,16 +106,19 @@ class KonsumenController extends Controller
                 'store' => $p->store->nama_toko,
                 'store_id' => $p->store_id,
                 'address' => $p->store->alamat_koordinat,
+                'lat' => (float) ($p->store->latitude ?: -6.9740),
+                'lng' => (float) ($p->store->longitude ?: 107.6308),
                 'ver' => 1,
                 'rate' => $avgRating ? round((float) $avgRating, 1) : 4.5,
                 'dist' => (int) $p->store->jarak_meter,
-                'open' => $p->store->is_buka ? 1 : 0,
+                'open' => $p->store->isOperatingNow() ? 1 : 0,
+                'jam_kerja' => $p->store->jamKerjaLabel(),
+                'hari_operasional' => $p->store->hari_operasional ?: 'Senin - Minggu',
                 'price' => (int) $p->harga,
                 'stock' => $p->is_aktif ? (int) $p->stok : 0,
                 'unit' => $p->satuan,
                 'cat' => $p->kategori,
-                'img' => $p->gambar ? asset('images/' . rawurlencode($p->gambar)) : '',
-                'a' => (int) $p->store->sudut_peta,
+                'img' => $p->imageUrl(),
                 'rep' => (int) $p->vote_kosong,
             ];
         })->values();
@@ -148,14 +159,14 @@ class KonsumenController extends Controller
         $product = Product::with('store.user')->findOrFail($validated['product_id']);
 
         if (! $product->store || $product->store->user->status_verifikasi !== 'approved') {
-            $msg = 'Warung tujuan belum terverifikasi.';
+            $msg = 'Warung tujuan belum aktif.';
             return $request->wantsJson()
                 ? response()->json(['ok' => false, 'message' => $msg], 422)
                 : back()->withErrors(['product_id' => $msg]);
         }
 
-        if (! $product->store->is_buka) {
-            $msg = "{$product->store->nama_toko} sedang tutup saat ini.";
+        if (! $product->store->isOperatingNow()) {
+            $msg = "{$product->store->nama_toko} sedang di luar jam operasional ({$product->store->jamKerjaLabel()}).";
             return $request->wantsJson()
                 ? response()->json(['ok' => false, 'message' => $msg], 422)
                 : back()->withErrors(['product_id' => $msg]);
@@ -267,14 +278,15 @@ class KonsumenController extends Controller
         }
 
         foreach ($cartItems as $item) {
-            if (! $item->store || ! $item->store->is_buka) {
+            if (! $item->store || ! $item->store->isOperatingNow()) {
                 $namaToko = $item->store->nama_toko ?? 'Warung';
-                return back()->withErrors(['keranjang' => "{$namaToko} sedang tutup sehingga belum dapat memproses reservasi."]);
+                $jam = $item->store ? $item->store->jamKerjaLabel() : '-';
+                return back()->withErrors(['keranjang' => "{$namaToko} sedang tutup (Jam kerja: {$jam})."]);
             }
             if (! $item->product || ! $item->product->is_aktif || $item->product->stok < $item->jumlah) {
                 $namaProduk = $item->product->nama_produk ?? 'Barang';
                 $sisa = $item->product->stok ?? 0;
-                return back()->withErrors(['keranjang' => "Stok {$namaProduk} tidak mencukupi (tersisa {$sisa}). Silakan sesuaikan jumlah di keranjang."]);
+                return back()->withErrors(['keranjang' => "Stok {$namaProduk} tidak mencukupi (tersisa {$sisa})."]);
             }
         }
 
@@ -313,10 +325,9 @@ class KonsumenController extends Controller
 
     public function reservasi(Request $request): View
     {
-        // Jika datang dengan ?product_id=... langsung tambahkan ke keranjang jika belum ada
         if ($request->filled('product_id')) {
             $prod = Product::with('store.user')->find($request->query('product_id'));
-            if ($prod && $prod->is_aktif && $prod->stok > 0 && $prod->store?->is_buka) {
+            if ($prod && $prod->is_aktif && $prod->stok > 0 && $prod->store?->isOperatingNow()) {
                 CartItem::firstOrCreate(
                     ['user_id' => Auth::id(), 'product_id' => $prod->id],
                     ['store_id' => $prod->store_id, 'jumlah' => 1]
@@ -445,10 +456,13 @@ class KonsumenController extends Controller
 
     public function profil(): View
     {
-        $user = Auth::user();
+        $user = Auth::user()->load('store');
         return view('konsumen.profil', compact('user'));
     }
 
+    /**
+     * Poin 7 & Poin 8: Pengaturan Profil, Foto Profil, & Penggantian User Role (Konsumen <-> Merchant) tanpa verifikasi Admin
+     */
     public function updateProfil(Request $request): RedirectResponse
     {
         $user = Auth::user();
@@ -456,12 +470,69 @@ class KonsumenController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', 'in:konsumen,merchant'],
+            'nama_toko' => ['nullable', 'string', 'max:255'],
             'alamat' => ['required', 'string', 'max:255'],
             'no_identitas' => ['required', 'string', 'max:100'],
+            'foto_profil_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'foto_profil_url' => ['nullable', 'url', 'max:500'],
+            'password_baru' => ['nullable', 'string', 'min:6'],
         ]);
 
-        $user->update($validated);
+        $fotoProfil = $user->foto_profil;
+        if ($request->hasFile('foto_profil_file')) {
+            $dir = public_path('uploads/avatars');
+            if (! File::exists($dir)) {
+                File::makeDirectory($dir, 0755, true);
+            }
+            $file = $request->file('foto_profil_file');
+            $fname = 'av_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $fname);
+            $fotoProfil = 'uploads/avatars/' . $fname;
+        } elseif (! empty($validated['foto_profil_url'])) {
+            $fotoProfil = trim($validated['foto_profil_url']);
+        }
 
-        return back()->with('success', 'Profil dan alamat lokasi Konsumen berhasil diperbarui.');
+        $updateData = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'role' => $validated['role'],
+            'alamat' => $validated['alamat'],
+            'no_identitas' => $validated['no_identitas'],
+            'foto_profil' => $fotoProfil,
+            'status_verifikasi' => 'approved',
+        ];
+
+        if (! empty($validated['password_baru'])) {
+            $updateData['password'] = Hash::make($validated['password_baru']);
+        }
+
+        $user->update($updateData);
+
+        if ($validated['role'] === 'merchant') {
+            Store::updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'nama_toko' => ! empty($validated['nama_toko']) ? $validated['nama_toko'] : ($user->store->nama_toko ?? ('Warung ' . $user->name)),
+                    'alamat_koordinat' => $validated['alamat'],
+                    'latitude' => $user->store->latitude ?? -6.9738,
+                    'longitude' => $user->store->longitude ?? 107.6310,
+                    'nomor_legalitas' => $validated['no_identitas'],
+                    'jarak_meter' => $user->store->jarak_meter ?? 220,
+                    'sudut_peta' => $user->store->sudut_peta ?? 50,
+                    'is_buka' => true,
+                    'jam_buka' => $user->store->jam_buka ?? '07:00',
+                    'jam_tutup' => $user->store->jam_tutup ?? '22:00',
+                    'hari_operasional' => $user->store->hari_operasional ?? 'Senin - Minggu',
+                    'target_bulanan' => $user->store->target_bulanan ?? 20000000,
+                ]
+            );
+
+            return redirect()
+                ->route('merchant.dashboard')
+                ->with('success', 'Peran akun berhasil diubah menjadi Merchant dan toko Anda langsung aktif.');
+        }
+
+        return back()->with('success', 'Profil, identitas, dan pengaturan akun Konsumen berhasil diperbarui.');
     }
 }

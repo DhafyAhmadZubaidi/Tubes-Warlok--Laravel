@@ -1,106 +1,119 @@
 @extends('layouts.app')
 
-@section('title', 'WarLok — Profil & Verifikasi Toko')
+@section('title', 'WarLok — Profil, Identitas & Role Akun Merchant')
 
 @section('content')
 <section class="space-y-6">
 
-    <!-- Header Mengacu pada autentikasi.html -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200">
-        <h2 class="text-2xl font-extrabold text-[#2C3E50]">Profil Pemilik, Titik Koordinat & Legalitas Toko</h2>
-        <p class="text-sm text-gray-500">Kelola data identitas pemilik warung, nama toko fisik, alamat koordinat geolokasi, serta berkas legalitas usaha (NIB / KTP).</p>
+    <!-- Header Profil & Pengaturan Role (Poin 7 & 8) -->
+    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <span class="px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C] text-[10px] font-extrabold uppercase tracking-wider">Pengaturan Akun</span>
+            <h2 class="text-2xl font-extrabold text-[#2C3E50] mt-1.5">Profil, Identitas & Pengaturan Peran Akun</h2>
+            <p class="text-sm text-gray-500">Kelola foto profil, data identitas pemilik warung, keamanan kata sandi, serta pengalihan peran pengguna (Merchant / Konsumen).</p>
+        </div>
+        <a href="{{ route('merchant.inventaris') }}" class="px-4 py-2.5 bg-[#2C3E50] hover:bg-slate-700 text-white text-xs font-bold rounded-xl shrink-0 transition">
+            Buka Kelola Toko
+        </a>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
 
-        <!-- Form Pengelolaan Profil & Data Toko -->
-        <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
-            <h3 class="text-base font-extrabold text-[#2C3E50]">Form Pengelolaan Profil & Data Toko Fisik</h3>
+        <!-- Form Pengaturan Akun & Role (Col-Span-7) -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-gray-200">
+            <h3 class="text-base font-extrabold text-[#2C3E50] mb-4">Form Pengaturan Profil & User Role</h3>
 
-            <form action="{{ route('merchant.profil.update') }}" method="POST" class="space-y-3.5">
+            <form action="{{ route('merchant.profil.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4"
+                  data-verify-title="Verifikasi Perubahan Pengaturan Akun"
+                  data-verify-message="Pastikan perubahan profil, identitas, atau peran akun (User Role) yang Anda pilih sudah benar."
+                  data-verify-button="Ya, Simpan Pengaturan Akun">
                 @csrf
                 @method('PUT')
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Poin 7: Edit Setting User Role -->
+                <div class="p-4 rounded-xl bg-[#fdecea]/50 border border-[#E74C3C]/25 space-y-1.5">
+                    <label class="block font-extrabold text-[#2C3E50]">Peran Pengguna Aktif (User Role)</label>
+                    <select name="role" class="w-full p-2.5 bg-white border border-gray-300 rounded-xl font-bold text-[#2C3E50] focus:border-[#E74C3C] focus:outline-none">
+                        <option value="merchant" selected>Merchant (Pemilik Warung / Toko Lokal)</option>
+                        <option value="konsumen">Beralih menjadi Konsumen (Pembeli / Mahasiswa)</option>
+                    </select>
+                    <p class="text-[11px] text-gray-500">Anda dapat beralih peran kapan saja tanpa perlu menunggu verifikasi Admin.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                        <label class="block font-bold mb-1">Nama Pengguna / Pemilik</label>
+                        <label class="block font-bold mb-1">Nama Lengkap Pemilik</label>
                         <input type="text" name="name" value="{{ old('name', $user->name) }}" required
-                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Nama Toko Fisik</label>
-                        <input type="text" name="nama_toko" value="{{ old('nama_toko', $store->nama_toko) }}" required
-                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
+                        <label class="block font-bold mb-1">Email Akun</label>
+                        <input type="email" name="email" value="{{ old('email', $user->email) }}" required
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold mb-1">Nomor Legalitas (NIB / KTP)</label>
+                        <input type="text" name="nomor_legalitas" value="{{ old('nomor_legalitas', $store->nomor_legalitas) }}" required
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Password Baru (Opsional)</label>
+                        <input type="password" name="password_baru" placeholder="Kosongkan jika tidak diganti"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                 </div>
 
                 <div>
-                    <label class="block font-bold mb-1">Email Akun Merchant</label>
-                    <input type="email" name="email" value="{{ old('email', $user->email) }}" required
-                           class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
-                </div>
-
-                <div>
-                    <label class="block font-bold mb-1">Alamat Lengkap & Koordinat Lokasi (Geolokasi)</label>
+                    <label class="block font-bold mb-1">Alamat Domisili / Lokasi Warung</label>
                     <input type="text" name="alamat_koordinat" value="{{ old('alamat_koordinat', $store->alamat_koordinat) }}" required
-                           class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
+                           class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
 
-                <div>
-                    <label class="block font-bold mb-1">Nomor Berkas Legalitas (KTP / NIB / Surat Usaha)</label>
-                    <input type="text" name="nomor_legalitas" value="{{ old('nomor_legalitas', $store->nomor_legalitas) }}" required
-                           class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
+                <!-- Foto Profil: Upload JPG atau Link URL -->
+                <div class="p-4 rounded-xl bg-[#F5F5F5] border border-gray-200 space-y-2.5">
+                    <label class="block font-bold text-[#2C3E50]">Foto Profil Akun (Upload JPG/PNG atau Link URL)</label>
+                    <input type="file" name="foto_profil_file" accept=".jpg,.jpeg,.png,.webp"
+                           class="w-full text-[11px] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-[#2C3E50] file:text-white cursor-pointer" />
+                    <input type="url" name="foto_profil_url" value="{{ str_starts_with((string) $user->foto_profil, 'http') ? $user->foto_profil : '' }}"
+                           placeholder="Atau tempel link URL foto profil (https://...)"
+                           class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold mb-1">Radius dari Kampus (Meter)</label>
-                        <input type="number" name="jarak_meter" value="{{ old('jarak_meter', $store->jarak_meter) }}" min="10" max="10000" required
-                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Target Omzet Bulanan (Rp)</label>
-                        <input type="number" name="target_bulanan" value="{{ old('target_bulanan', $store->target_bulanan) }}" min="100000" required
-                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none" />
-                    </div>
-                </div>
-
-                <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition">
-                    Simpan Pembaruan Profil Toko
+                <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
+                    Simpan Pengaturan Profil & Role
                 </button>
             </form>
         </div>
 
-        <!-- Panel Status Verifikasi & Operasional Toko -->
-        <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4 h-fit">
-            <h3 class="text-base font-extrabold text-[#2C3E50]">Status Verifikasi & Operasional Toko</h3>
-            <p class="text-gray-500">Informasi status persetujuan toko Anda di dalam ekosistem WarLok.</p>
+        <!-- Ringkasan Kartu Akun & Toko (Col-Span-5) -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-gray-200 space-y-4 h-fit">
+            <h3 class="text-base font-extrabold text-[#2C3E50]">Ringkasan Identitas & Toko</h3>
 
-            <div class="p-5 bg-[#F5F5F5] rounded-2xl space-y-3 border border-gray-200/80">
-                <div class="flex justify-between items-center">
-                    <span class="font-extrabold text-sm text-[#2C3E50]">{{ $store->nama_toko }}</span>
-                    <span class="inline-flex items-center gap-1.5 bg-green-100 text-green-700 font-bold px-2.5 py-1 rounded-lg">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                        </svg>
-                        <span>Terverifikasi Aktif</span>
+            <div class="flex items-center gap-4 p-4 rounded-2xl bg-[#F5F5F5] border border-gray-200">
+                @if($user->avatarUrl())
+                    <img src="{{ $user->avatarUrl() }}" alt="{{ $user->name }}" class="w-14 h-14 rounded-full object-cover border-2 border-[#E74C3C]">
+                @else
+                    <div class="w-14 h-14 rounded-full bg-[#2C3E50] text-white flex items-center justify-center text-lg font-extrabold shrink-0">
+                        {{ strtoupper(substr($user->name, 0, 1)) }}
+                    </div>
+                @endif
+                <div class="min-w-0">
+                    <p class="font-extrabold text-sm text-[#2C3E50] truncate">{{ $user->name }}</p>
+                    <p class="text-gray-500 truncate">{{ '@' . $user->username }}</p>
+                    <span class="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold uppercase">
+                        Merchant Aktif
                     </span>
                 </div>
+            </div>
 
-                <p class="text-gray-700">Pemilik: <b>{{ $user->name }}</b> &bull; Username: <b>{{ $user->username }}</b></p>
-                <p class="text-gray-600">Berkas Legalitas: <b>{{ $store->nomor_legalitas }}</b></p>
-                <p class="text-gray-600">Lokasi: {{ $store->alamat_koordinat }} (Radius {{ $store->jarak_meter }}m dari Kampus)</p>
-
-                <div class="pt-3 border-t border-gray-200 flex items-center justify-between">
-                    <span class="font-bold text-[#2C3E50]">Status Buka di Showcase:</span>
-                    <form action="{{ route('merchant.toko.toggle') }}" method="POST">
-                        @csrf
-                        @method('PATCH')
-                        <button type="submit" class="px-3.5 py-1.5 rounded-lg font-bold text-white cursor-pointer transition {{ $store->is_buka ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#E74C3C] hover:bg-red-700' }}">
-                            {{ $store->is_buka ? 'Sedang Buka (Ubah ke Tutup)' : 'Sedang Tutup (Ubah ke Buka)' }}
-                        </button>
-                    </form>
-                </div>
+            <div class="p-4 rounded-2xl bg-[#F5F5F5] border border-gray-200 space-y-1.5">
+                <p class="font-extrabold text-[#2C3E50]">{{ $store->nama_toko }}</p>
+                <p class="text-gray-600">Jam Operasional: <b>{{ $store->hari_operasional }}, {{ $store->jamKerjaLabel() }}</b></p>
+                <p class="text-gray-600">Koordinat Peta: <b>{{ $store->latitude }}, {{ $store->longitude }}</b></p>
+                <p class="text-gray-600">Legalitas: <b>{{ $store->nomor_legalitas }}</b></p>
             </div>
         </div>
 
