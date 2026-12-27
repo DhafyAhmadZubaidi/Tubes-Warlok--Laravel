@@ -56,7 +56,7 @@
                     $isOperating = $warung ? $warung->isOperatingNow() : false;
                 @endphp
 
-                <div data-cart-store-card="{{ $storeId }}" data-store-name="{{ $warung->nama_toko ?? 'Warung' }}" class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+                <div data-cart-store-card="{{ $storeId }}" data-store-name="{{ $warung->nama_toko ?? 'Warung' }}" data-store-open="{{ $isOperating ? '1' : '0' }}" class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
                     <!-- Header Warung + Jam Kerja -->
                     <div class="bg-slate-50 px-5 py-3.5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5">
@@ -159,9 +159,10 @@
                                 <option value="60">Hold 60 Menit</option>
                             </select>
                             <select name="metode_bayar" class="p-2 bg-white border border-gray-300 rounded-lg font-semibold text-[#2C3E50]">
-                                <option value="Tunai / QRIS di Warung">Tunai / QRIS di Warung</option>
-                                <option value="Bayar Tunai di Tempat">Bayar Tunai di Tempat</option>
-                                <option value="QRIS di Warung">QRIS di Warung</option>
+                                <option value="Tunai / QRIS di Warung">Bayar di Warung (Tunai / QRIS Kasir)</option>
+                                <option value="Bayar Tunai di Tempat">Bayar di Warung (Tunai di Tempat)</option>
+                                <option value="QRIS di Warung">Bayar di Warung (QRIS Kasir)</option>
+                                <option value="Bayar Online (Midtrans Snap)">Bayar Online (Midtrans Snap — QRIS / VA / E-Wallet)</option>
                             </select>
                         </div>
                         <div class="flex items-center gap-3">
@@ -217,6 +218,13 @@
                     </div>
                 </div>
 
+                @php
+                    $hasClosedStoreInCart = $cartGroupedByStore->contains(function ($items) {
+                        $warung = $items->first()?->store;
+                        return ! $warung || ! $warung->isOperatingNow();
+                    });
+                @endphp
+
                 <form id="checkoutAllForm" action="{{ route('konsumen.keranjang.checkout') }}" method="POST" class="{{ $cartTotalQty > 0 ? 'space-y-3' : 'hidden space-y-3' }}"
                       data-verify-title="Verifikasi Checkout Seluruh Keranjang"
                       data-verify-message="Seluruh {{ $cartTotalQty }} barang dari {{ $cartGroupedByStore->count() }} warung di keranjang Anda akan dikunci stoknya untuk diambil langsung di masing-masing warung."
@@ -232,14 +240,18 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Metode Pembayaran di Warung</label>
+                        <label class="block font-bold mb-1">Metode Pembayaran</label>
                         <select name="metode_bayar" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl font-semibold">
-                            <option value="Tunai / QRIS di Warung">Tunai / QRIS di Warung</option>
-                            <option value="Bayar Tunai di Tempat">Bayar Tunai di Tempat</option>
-                            <option value="QRIS di Warung">QRIS di Warung</option>
+                            <option value="Tunai / QRIS di Warung">Bayar di Warung (Tunai / QRIS Kasir)</option>
+                            <option value="Bayar Tunai di Tempat">Bayar di Warung (Tunai di Tempat)</option>
+                            <option value="QRIS di Warung">Bayar di Warung (QRIS Kasir)</option>
+                            <option value="Bayar Online (Midtrans Snap)">Bayar Online (Midtrans Snap — QRIS / VA / E-Wallet)</option>
                         </select>
                     </div>
-                    <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm inline-flex items-center justify-center gap-2">
+                    <p id="checkoutAllClosedWarning" class="{{ $hasClosedStoreInCart ? 'block' : 'hidden' }} text-[11px] font-semibold text-[#E74C3C] bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                        Ada warung di keranjang yang sedang tutup. Hapus barang dari warung tutup atau checkout per warung yang sedang buka.
+                    </p>
+                    <button id="checkoutAllBtn" type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm inline-flex items-center justify-center gap-2" {{ $hasClosedStoreInCart ? 'disabled' : '' }}>
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                         </svg>
@@ -281,31 +293,66 @@
                         @else
                             <span class="bg-gray-200 text-gray-600 font-bold px-2.5 py-0.5 rounded">Dibatalkan</span>
                         @endif
+
+                        @if($res->isPaid() && $res->isOnlinePayment())
+                            <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas Online</span>
+                        @elseif($res->isPaid())
+                            <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas di Warung</span>
+                        @elseif($res->payment_status === 'pending_payment')
+                            <span class="bg-amber-100 text-amber-800 border border-amber-200 font-bold px-2.5 py-0.5 rounded">Menunggu Pembayaran</span>
+                        @elseif($res->payment_status === 'expired')
+                            <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Pembayaran Kedaluwarsa</span>
+                        @elseif($res->payment_status === 'failed')
+                            <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Pembayaran Gagal</span>
+                        @else
+                            <span class="bg-slate-200 text-[#2C3E50] font-bold px-2.5 py-0.5 rounded">Bayar di Warung</span>
+                        @endif
                     </div>
 
                     <p class="text-gray-700">
                         Warung Tujuan: <b>{{ $res->store->nama_toko ?? '-' }}</b>
-                        @if($res->batas_ambil && in_array($res->status, ['pending', 'ready']))
+                        @if($res->batas_ambil && in_array($res->status, ['pending', 'ready']) && ! $res->isPaid())
                             &bull; Batas Ambil: <b>{{ $res->batas_ambil->format('H:i') }} WIB</b>
+                        @endif
+                        @if($res->midtrans_order_id)
+                            &bull; Order ID: <span class="font-mono text-[11px]">{{ $res->midtrans_order_id }}</span>
                         @endif
                     </p>
                     <p class="text-gray-600">
-                        Total Bayar di Lokasi: <b class="text-[#E74C3C] text-sm">Rp {{ number_format($res->total_harga, 0, ',', '.') }}</b> ({{ $res->metode_bayar }})
+                        {{ $res->isOnlinePayment() ? 'Total Pembayaran Online' : 'Total Bayar di Lokasi' }}:
+                        <b class="text-[#E74C3C] text-sm">Rp {{ number_format($res->total_harga, 0, ',', '.') }}</b>
+                        ({{ $res->metode_bayar }}{{ $res->payment_type ? ' • ' . strtoupper(str_replace('_', ' ', $res->payment_type)) : '' }})
                     </p>
                 </div>
 
                 @if(in_array($res->status, ['pending', 'ready']))
                     <div class="flex flex-wrap gap-2 shrink-0">
-                        <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST"
-                              data-verify-title="Verifikasi Pembatalan Reservasi"
-                              data-verify-message="Tiket reservasi {{ $res->kode_reservasi }} akan dibatalkan dan kuota stok dikembalikan ke etalase warung."
-                              data-verify-button="Ya, Batalkan Tiket">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">
-                                Batalkan
+                        @if($res->payment_status === 'pending_payment' && $res->snap_token)
+                            <button type="button"
+                                    data-snap-pay="{{ $res->snap_token }}"
+                                    data-snap-order="{{ $res->midtrans_order_id }}"
+                                    class="px-3.5 py-2 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-lg cursor-pointer transition shadow-sm">
+                                Bayar Sekarang
                             </button>
-                        </form>
+                            <button type="button"
+                                    data-snap-verify="{{ $res->midtrans_order_id }}"
+                                    class="px-3.5 py-2 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-lg cursor-pointer transition">
+                                Cek Status Bayar
+                            </button>
+                        @endif
+
+                        @if(! $res->isPaid())
+                            <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST"
+                                  data-verify-title="Verifikasi Pembatalan Reservasi"
+                                  data-verify-message="Tiket reservasi {{ $res->kode_reservasi }} akan dibatalkan dan kuota stok dikembalikan ke etalase warung."
+                                  data-verify-button="Ya, Batalkan Tiket">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">
+                                    Batalkan
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -322,9 +369,15 @@
 @endsection
 
 @push('scripts')
+@if(config('midtrans.client_key'))
+    <script src="{{ config('midtrans.snap_url') }}" data-client-key="{{ config('midtrans.client_key') }}"></script>
+@endif
 <script>
 (function () {
     const CSRF_TOKEN = @json(csrf_token());
+    const VERIFY_MIDTRANS_URL = @json(route('konsumen.reservasi.midtrans.verify'));
+    const INITIAL_SNAP_TOKEN = @json(session('snap_token'));
+    const INITIAL_SNAP_ORDER_ID = @json(session('snap_order_id'));
     const pendingItemOps = new Set();
 
     function formatRp(n) {
@@ -433,6 +486,17 @@
                 }
             }
         }
+
+        const hasClosedStore = Array.from(document.querySelectorAll('[data-cart-store-card]')).some(function (card) {
+            return card.getAttribute('data-store-open') !== '1';
+        });
+        const checkoutAllBtn = document.getElementById('checkoutAllBtn');
+        const checkoutAllWarn = document.getElementById('checkoutAllClosedWarning');
+        if (checkoutAllBtn) checkoutAllBtn.disabled = hasClosedStore;
+        if (checkoutAllWarn) {
+            checkoutAllWarn.classList.toggle('hidden', !hasClosedStore);
+            checkoutAllWarn.classList.toggle('block', hasClosedStore);
+        }
     }
 
     function setRowLoading(itemId, isLoading) {
@@ -519,6 +583,82 @@
             pendingItemOps.delete(itemId);
         }
     });
+
+    async function verifyMidtransOrder(orderId, reloadAfter = true, triggerBtn = null) {
+        if (!orderId) return;
+        const prevText = triggerBtn ? triggerBtn.textContent : null;
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            triggerBtn.textContent = 'Memeriksa...';
+        }
+        try {
+            const res = await fetch(VERIFY_MIDTRANS_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': CSRF_TOKEN
+                },
+                body: JSON.stringify({ midtrans_order_id: orderId })
+            });
+            const payload = await res.json();
+            showToast(payload.message || 'Status pembayaran diperiksa.', !payload.ok && payload.payment_status !== 'pending_payment');
+            if (reloadAfter && (payload.payment_status === 'paid' || payload.payment_status === 'expired' || payload.payment_status === 'failed')) {
+                setTimeout(function () { window.location.reload(); }, 900);
+            }
+        } catch (err) {
+            showToast('Gagal memeriksa status pembayaran ke server.', true);
+        } finally {
+            if (triggerBtn) {
+                triggerBtn.disabled = false;
+                if (prevText !== null) triggerBtn.textContent = prevText;
+            }
+        }
+    }
+
+    function openSnapPopup(snapToken, orderId) {
+        if (!snapToken) return;
+        if (typeof window.snap === 'undefined' || typeof window.snap.pay !== 'function') {
+            showToast('Script Midtrans Snap belum siap. Periksa MIDTRANS_CLIENT_KEY di .env atau koneksi internet.', true);
+            return;
+        }
+        window.snap.pay(snapToken, {
+            onSuccess: function () {
+                showToast('Pembayaran berhasil! Memverifikasi status transaksi...', false);
+                verifyMidtransOrder(orderId, true);
+            },
+            onPending: function () {
+                showToast('Pembayaran menunggu penyelesaian. Menyinkronkan status...', false);
+                verifyMidtransOrder(orderId, false);
+            },
+            onError: function () {
+                showToast('Pembayaran gagal diproses di Midtrans.', true);
+                verifyMidtransOrder(orderId, true);
+            },
+            onClose: function () {
+                showToast('Popup pembayaran ditutup. Anda bisa klik "Bayar Sekarang" kapan saja sebelum batas waktu.', false);
+            }
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        const payBtn = e.target.closest('[data-snap-pay]');
+        if (payBtn) {
+            openSnapPopup(payBtn.getAttribute('data-snap-pay'), payBtn.getAttribute('data-snap-order'));
+            return;
+        }
+        const verifyBtn = e.target.closest('[data-snap-verify]');
+        if (verifyBtn) {
+            verifyMidtransOrder(verifyBtn.getAttribute('data-snap-verify'), true, verifyBtn);
+        }
+    });
+
+    if (INITIAL_SNAP_TOKEN) {
+        setTimeout(function () {
+            openSnapPopup(INITIAL_SNAP_TOKEN, INITIAL_SNAP_ORDER_ID);
+        }, 300);
+    }
 })();
 </script>
 @endpush

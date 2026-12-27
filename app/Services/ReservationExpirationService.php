@@ -16,6 +16,7 @@ class ReservationExpirationService
     {
         $overdueIds = Reservation::query()
             ->whereIn('status', ['pending', 'ready'])
+            ->whereIn('payment_status', ['unpaid', 'pending_payment'])
             ->whereNotNull('batas_ambil')
             ->where('batas_ambil', '<', now())
             ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
@@ -35,6 +36,7 @@ class ReservationExpirationService
 
             $eligible = $reservations->filter(function (Reservation $res): bool {
                 return in_array($res->status, ['pending', 'ready'], true)
+                    && in_array($res->payment_status, ['unpaid', 'pending_payment'], true)
                     && $res->batas_ambil !== null
                     && $res->batas_ambil->isPast();
             });
@@ -53,7 +55,12 @@ class ReservationExpirationService
             $expiredCount = 0;
 
             foreach ($eligible as $res) {
-                $res->update(['status' => 'cancelled']);
+                $update = ['status' => 'cancelled'];
+                if ($res->payment_status === 'pending_payment') {
+                    $update['payment_status'] = 'expired';
+                }
+                $res->update($update);
+
                 $product = $products->get($res->product_id);
                 if ($product) {
                     $product->increment('stok', $res->jumlah);

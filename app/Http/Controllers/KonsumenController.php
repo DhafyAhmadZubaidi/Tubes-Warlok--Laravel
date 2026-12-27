@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\Store;
+use App\Services\MidtransPaymentService;
 use App\Services\ReservationExpirationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,15 +16,20 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class KonsumenController extends Controller
 {
+    private const METODE_BAYAR_ONLINE = 'Bayar Online (Midtrans Snap)';
+
     private const METODE_BAYAR_OPTIONS = [
         'Tunai / QRIS di Warung',
         'Bayar Tunai di Tempat',
         'QRIS di Warung',
+        self::METODE_BAYAR_ONLINE,
     ];
 
     public function dashboard(): View
@@ -323,7 +329,7 @@ class KonsumenController extends Controller
         return back()->with('success', $successMsg);
     }
 
-    public function checkoutKeranjang(Request $request): RedirectResponse
+    public function checkoutKeranjang(Request $request, MidtransPaymentService $midtrans): RedirectResponse
     {
         $validated = $request->validate([
             'store_id' => ['nullable', 'exists:stores,id'],
@@ -331,88 +337,194 @@ class KonsumenController extends Controller
             'metode_bayar' => ['required', Rule::in(self::METODE_BAYAR_OPTIONS)],
         ]);
 
-        $result = DB::transaction(function () use ($validated): array {
-            $query = CartItem::with(['store.user'])
-                ->where('user_id', Auth::id());
+        $isOnline = $validated['metode_bayar'] === self::METODE_BAYAR_ONLINE;
+        $user = Auth::user();
 
-            if (! empty($validated['store_id'])) {
-                $query->where('store_id', $validated['store_id']);
-            }
+        try {
+            $result = DB::transaction(function () use ($validated, $isOnline, $user, $midtrans): array {
+                $query = CartItem::with(['store.user'])
+                    ->where('user_id', $user->id);
 
-            $cartItems = $query->orderBy('id')->lockForUpdate()->get();
-
-            if ($cartItems->isEmpty()) {
-                return ['error' => 'Keranjang reservasi Anda masih kosong.', 'jumlahTiket' => 0];
-            }
-
-            $productIds = $cartItems->pluck('product_id')->unique()->values();
-            $products = Product::whereIn('id', $productIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-
-            foreach ($cartItems as $item) {
-                if (! $item->store || ! $item->store->user || $item->store->user->status_verifikasi !== 'approved') {
-                    $namaToko = $item->store->nama_toko ?? 'Warung';
-                    return ['error' => "{$namaToko} belum aktif atau sedang dinonaktifkan.", 'jumlahTiket' => 0];
+                if (! empty($validated['store_id'])) {
+                    $query->where('store_id', $validated['store_id']);
                 }
 
-                if ($item->store->user_id === Auth::id()) {
-                    return ['error' => 'Anda tidak dapat mereservasi produk dari warung milik Anda sendiri.', 'jumlahTiket' => 0];
+                $cartItems = $query->orderBy('id')->lockForUpdate()->get();
+
+                if ($cartItems->isEmpty()) {
+                    return ['error' => 'Keranjang reservasi Anda masih kosong.', 'jumlahTiket' => 0];
                 }
 
-                if (! $item->store->isOperatingNow()) {
-                    $namaToko = $item->store->nama_toko ?? 'Warung';
-                    $jam = $item->store ? $item->store->jamKerjaLabel() : '-';
-                    return ['error' => "{$namaToko} sedang tutup (Jam kerja: {$jam}).", 'jumlahTiket' => 0];
+                $productIds = $cartItems->pluck('product_id')->unique()->values();
+                $products = Product::whereIn('id', $productIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($cartItems as $item) {
+                    if (! $item->store || ! $item->store->user || $item->store->user->status_verifikasi !== 'approved') {
+                        $namaToko = $item->store->nama_toko ?? 'Warung';
+                        return ['error' => "{$namaToko} belum aktif atau sedang dinonaktifkan.", 'jumlahTiket' => 0];
+                    }
+
+                    if ($item->store->user_id === $user->id) {
+                        return ['error' => 'Anda tidak dapat mereservasi produk dari warung milik Anda sendiri.', 'jumlahTiket' => 0];
+                    }
+
+                    if (! $item->store->isOperatingNow()) {
+                        $namaToko = $item->store->nama_toko ?? 'Warung';
+                        $jam = $item->store ? $item->store->jamKerjaLabel() : '-';
+                        return ['error' => "{$namaToko} sedang tutup (Jam kerja: {$jam}).", 'jumlahTiket' => 0];
+                    }
+
+                    $product = $products->get($item->product_id);
+                    if (! $product || ! $product->is_aktif || $product->stok < $item->jumlah) {
+                        $namaProduk = $product->nama_produk ?? 'Barang';
+                        $sisa = $product->stok ?? 0;
+                        return ['error' => "Stok {$namaProduk} tidak mencukupi (tersisa {$sisa}).", 'jumlahTiket' => 0];
+                    }
                 }
 
-                $product = $products->get($item->product_id);
-                if (! $product || ! $product->is_aktif || $product->stok < $item->jumlah) {
-                    $namaProduk = $product->nama_produk ?? 'Barang';
-                    $sisa = $product->stok ?? 0;
-                    return ['error' => "Stok {$namaProduk} tidak mencukupi (tersisa {$sisa}).", 'jumlahTiket' => 0];
+                $jumlahTiket = 0;
+                $grossAmount = 0;
+                $itemDetails = [];
+                $midtransOrderId = $isOnline
+                    ? 'WLK-PAY-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(5))
+                    : null;
+
+                foreach ($cartItems as $item) {
+                    $product = $products->get($item->product_id);
+                    $product->decrement('stok', $item->jumlah);
+
+                    do {
+                        $kode = 'WLK-' . rand(1000, 9999);
+                    } while (Reservation::where('kode_reservasi', $kode)->exists());
+
+                    $subtotal = (int) $product->harga * (int) $item->jumlah;
+                    $grossAmount += $subtotal;
+
+                    Reservation::create([
+                        'kode_reservasi' => $kode,
+                        'user_id' => $user->id,
+                        'store_id' => $item->store_id,
+                        'product_id' => $item->product_id,
+                        'jumlah' => $item->jumlah,
+                        'total_harga' => $subtotal,
+                        'durasi_menit' => (int) $validated['durasi_menit'],
+                        'metode_bayar' => $validated['metode_bayar'],
+                        'payment_status' => $isOnline ? 'pending_payment' : 'unpaid',
+                        'midtrans_order_id' => $midtransOrderId,
+                        'status' => 'pending',
+                        'batas_ambil' => now()->addMinutes((int) $validated['durasi_menit']),
+                    ]);
+
+                    if ($isOnline) {
+                        $itemDetails[] = [
+                            'id' => 'PRD-' . $product->id,
+                            'price' => (int) $product->harga,
+                            'quantity' => (int) $item->jumlah,
+                            'name' => Str::limit($product->nama_produk, 45, '...'),
+                        ];
+                    }
+
+                    $item->delete();
+                    $jumlahTiket++;
                 }
-            }
 
-            $jumlahTiket = 0;
+                $snapToken = null;
+                if ($isOnline && $midtransOrderId !== null) {
+                    $snapToken = $midtrans->createSnapToken(
+                        $midtransOrderId,
+                        $grossAmount,
+                        $itemDetails,
+                        [
+                            'first_name' => $user->name,
+                            'email' => $user->email,
+                        ]
+                    );
 
-            foreach ($cartItems as $item) {
-                $product = $products->get($item->product_id);
-                $product->decrement('stok', $item->jumlah);
+                    Reservation::where('midtrans_order_id', $midtransOrderId)
+                        ->update(['snap_token' => $snapToken]);
+                }
 
-                do {
-                    $kode = 'WLK-' . rand(1000, 9999);
-                } while (Reservation::where('kode_reservasi', $kode)->exists());
-
-                Reservation::create([
-                    'kode_reservasi' => $kode,
-                    'user_id' => Auth::id(),
-                    'store_id' => $item->store_id,
-                    'product_id' => $item->product_id,
-                    'jumlah' => $item->jumlah,
-                    'total_harga' => $product->harga * $item->jumlah,
-                    'durasi_menit' => (int) $validated['durasi_menit'],
-                    'metode_bayar' => $validated['metode_bayar'],
-                    'status' => 'pending',
-                    'batas_ambil' => now()->addMinutes((int) $validated['durasi_menit']),
-                ]);
-
-                $item->delete();
-                $jumlahTiket++;
-            }
-
-            return ['error' => null, 'jumlahTiket' => $jumlahTiket];
-        });
+                return [
+                    'error' => null,
+                    'jumlahTiket' => $jumlahTiket,
+                    'snapToken' => $snapToken,
+                    'midtransOrderId' => $midtransOrderId,
+                ];
+            });
+        } catch (Throwable $e) {
+            return back()->withErrors([
+                'keranjang' => 'Gagal memproses pembayaran online Midtrans. Stok tidak dikurangi. (' . $e->getMessage() . ')',
+            ]);
+        }
 
         if ($result['error'] !== null) {
             return back()->withErrors(['keranjang' => $result['error']]);
         }
 
+        if ($isOnline && ! empty($result['snapToken'])) {
+            return redirect()
+                ->route('konsumen.reservasi')
+                ->with('snap_token', $result['snapToken'])
+                ->with('snap_order_id', $result['midtransOrderId'])
+                ->with('success', "Checkout online berhasil ({$result['jumlahTiket']} item). Silakan selesaikan pembayaran melalui popup Midtrans Snap.");
+        }
+
         return redirect()
             ->route('konsumen.reservasi')
             ->with('success', "Checkout berhasil. {$result['jumlahTiket']} item pesanan telah dikunci stoknya (batas ambil {$validated['durasi_menit']} menit). Silakan ambil dan bayar di warung tujuan.");
+    }
+
+    public function verifyMidtransPayment(Request $request, MidtransPaymentService $midtrans): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'midtrans_order_id' => ['required', 'string', 'max:100'],
+        ]);
+
+        $orderId = $validated['midtrans_order_id'];
+        $ownedExists = Reservation::where('midtrans_order_id', $orderId)
+            ->where('user_id', Auth::id())
+            ->exists();
+
+        if (! $ownedExists) {
+            abort(403, 'Anda tidak berhak memverifikasi transaksi pembayaran ini.');
+        }
+
+        try {
+            $statusObj = $midtrans->fetchTransactionStatus($orderId);
+        } catch (Throwable $e) {
+            $msg = 'Transaksi belum tercatat selesai di Midtrans. Jika Anda menutup jendela pembayaran sebelum memilih metode, klik Bayar Sekarang untuk melanjutkan.';
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'payment_status' => 'pending_payment', 'message' => $msg], 200)
+                : back()->withErrors(['reservasi' => $msg]);
+        }
+
+        $txStatus = (string) ($statusObj->transaction_status ?? 'pending');
+        $fraudStatus = isset($statusObj->fraud_status) ? (string) $statusObj->fraud_status : null;
+        $paymentType = isset($statusObj->payment_type) ? (string) $statusObj->payment_type : null;
+
+        $result = $midtrans->applyTransactionStatus($orderId, $txStatus, $fraudStatus, $paymentType);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'payment_status' => $result['payment_status'],
+                'message' => $result['message'],
+            ]);
+        }
+
+        if ($result['payment_status'] === 'paid') {
+            return back()->with('success', $result['message']);
+        }
+
+        if (in_array($result['payment_status'], ['expired', 'failed'], true)) {
+            return back()->withErrors(['reservasi' => $result['message']]);
+        }
+
+        return back()->with('success', $result['message']);
     }
 
     public function reservasi(Request $request): View
@@ -460,9 +572,7 @@ class KonsumenController extends Controller
             abort(403);
         }
 
-        $kode = $reservation->kode_reservasi;
-
-        DB::transaction(function () use ($reservation, &$kode) {
+        $result = DB::transaction(function () use ($reservation): array {
             $locked = Reservation::whereKey($reservation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -471,18 +581,42 @@ class KonsumenController extends Controller
                 abort(403);
             }
 
-            $kode = $locked->kode_reservasi;
-
-            if (in_array($locked->status, ['pending', 'ready'], true)) {
-                $locked->update(['status' => 'cancelled']);
-                Product::whereKey($locked->product_id)
-                    ->lockForUpdate()
-                    ->first()
-                    ?->increment('stok', $locked->jumlah);
+            if (! in_array($locked->status, ['pending', 'ready'], true)) {
+                return [
+                    'success' => null,
+                    'error' => "Reservasi {$locked->kode_reservasi} sudah berstatus final ({$locked->status}) dan tidak dapat dibatalkan lagi.",
+                ];
             }
+
+            if ($locked->payment_status === 'paid') {
+                return [
+                    'success' => null,
+                    'error' => "Reservasi {$locked->kode_reservasi} sudah lunas dibayar online sehingga tidak dapat dibatalkan sendiri. Silakan hubungi pemilik warung.",
+                ];
+            }
+
+            $update = ['status' => 'cancelled'];
+            if ($locked->payment_status === 'pending_payment') {
+                $update['payment_status'] = 'failed';
+            }
+
+            $locked->update($update);
+            Product::whereKey($locked->product_id)
+                ->lockForUpdate()
+                ->first()
+                ?->increment('stok', $locked->jumlah);
+
+            return [
+                'success' => "Reservasi {$locked->kode_reservasi} dibatalkan dan kuota stok dikembalikan.",
+                'error' => null,
+            ];
         });
 
-        return back()->with('success', "Reservasi {$kode} dibatalkan dan kuota stok dikembalikan.");
+        if ($result['error'] !== null) {
+            return back()->withErrors(['reservasi' => $result['error']]);
+        }
+
+        return back()->with('success', $result['success']);
     }
 
     public function ulasan(Request $request): View

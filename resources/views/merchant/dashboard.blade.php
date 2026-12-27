@@ -188,12 +188,23 @@
             </div>
 
             @if($firstPending)
-                <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200/60 rounded-2xl p-3 mb-3 flex items-center justify-between">
-                    <div class="truncate pr-2">
-                        <span class="font-mono font-bold text-[#2C3E50]">{{ $firstPending->kode_reservasi }}</span>
-                        <span class="text-gray-500 ml-1">{{ $firstPending->product->nama_produk ?? '' }} (x{{ $firstPending->jumlah }})</span>
+                <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200/60 rounded-2xl p-3 mb-3 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <div class="truncate pr-2">
+                            <span class="font-mono font-bold text-[#2C3E50]">{{ $firstPending->kode_reservasi }}</span>
+                            <span class="text-gray-500 ml-1">{{ $firstPending->product->nama_produk ?? '' }} (x{{ $firstPending->jumlah }})</span>
+                        </div>
+                        <span class="font-bold text-[#E74C3C] shrink-0">{{ $firstPending->user->name ?? '' }}</span>
                     </div>
-                    <span class="font-bold text-[#E74C3C] shrink-0">{{ $firstPending->user->name ?? '' }}</span>
+                    <div class="flex items-center gap-1.5 text-[10px]">
+                        @if($firstPending->isPaid() && $firstPending->isOnlinePayment())
+                            <span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">Lunas Online</span>
+                        @elseif($firstPending->payment_status === 'pending_payment')
+                            <span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">Menunggu Pembayaran</span>
+                        @else
+                            <span class="bg-slate-200 text-[#2C3E50] font-bold px-2 py-0.5 rounded">Bayar di Warung</span>
+                        @endif
+                    </div>
                 </div>
             @else
                 <div class="text-xs text-slate-600 flex items-center justify-between mb-4 px-1">
@@ -206,6 +217,9 @@
         <!-- Bottom Action Buttons Pills -->
         <div class="grid grid-cols-2 gap-3 pt-2">
             @if($firstPending)
+                @php
+                    $firstBlockedOnline = $firstPending->status === 'ready' && $firstPending->isOnlinePayment() && ! $firstPending->isPaid();
+                @endphp
                 <form action="{{ route('merchant.reservasi.update', $firstPending) }}" method="POST">
                     @csrf
                     @method('PATCH')
@@ -219,11 +233,11 @@
                         </button>
                     @else
                         <input type="hidden" name="aksi" value="selesai">
-                        <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                        <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer" {{ $firstBlockedOnline ? 'disabled' : '' }}>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
                                 <polyline points="20 6 9 17 4 12"></polyline>
                             </svg>
-                            <span>Selesai Ambil</span>
+                            <span>{{ $firstBlockedOnline ? 'Menunggu Lunas' : 'Selesai Ambil' }}</span>
                         </button>
                     @endif
                 </form>

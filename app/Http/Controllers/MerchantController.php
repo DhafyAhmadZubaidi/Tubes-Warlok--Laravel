@@ -293,7 +293,7 @@ class MerchantController extends Controller
 
         $query = Reservation::with(['user', 'product'])
             ->where('store_id', $store->id)
-            ->orderByRaw("FIELD(status, 'pending', 'ready', 'completed', 'rejected', 'cancelled')")
+            ->orderByRaw("CASE status WHEN 'pending' THEN 1 WHEN 'ready' THEN 2 WHEN 'completed' THEN 3 WHEN 'rejected' THEN 4 WHEN 'cancelled' THEN 5 ELSE 6 END")
             ->latest();
 
         if (in_array($filterStatus, ['pending', 'ready', 'completed', 'rejected', 'cancelled'], true)) {
@@ -306,6 +306,8 @@ class MerchantController extends Controller
             'pending' => Reservation::where('store_id', $store->id)->where('status', 'pending')->count(),
             'ready' => Reservation::where('store_id', $store->id)->where('status', 'ready')->count(),
             'completed' => Reservation::where('store_id', $store->id)->where('status', 'completed')->count(),
+            'rejected' => Reservation::where('store_id', $store->id)->where('status', 'rejected')->count(),
+            'cancelled' => Reservation::where('store_id', $store->id)->where('status', 'cancelled')->count(),
         ];
 
         return view('merchant.reservasi', compact('store', 'reservations', 'filterStatus', 'counts'));
@@ -362,15 +364,33 @@ class MerchantController extends Controller
                     ];
                 }
 
-                $locked->update(['status' => 'completed']);
+                if ($locked->isOnlinePayment() && ! $locked->isPaid()) {
+                    return [
+                        'success' => null,
+                        'error' => "Pembayaran online untuk tiket {$locked->kode_reservasi} belum lunas. Pastikan konsumen telah menyelesaikan pembayaran Midtrans sebelum menandai selesai.",
+                    ];
+                }
+
+                $updateData = ['status' => 'completed'];
+                if (! $locked->isPaid()) {
+                    $updateData['payment_status'] = 'paid';
+                    $updateData['paid_at'] = now();
+                    $updateData['payment_type'] = $locked->payment_type ?: 'bayar_di_warung';
+                }
+
+                $locked->update($updateData);
                 return [
-                    'success' => "Pesanan {$locked->kode_reservasi} selesai diambil dan dibayar di lokasi.",
+                    'success' => "Pesanan {$locked->kode_reservasi} selesai diambil dan transaksi dinyatakan lunas.",
                     'error' => null,
                 ];
             }
 
             if ($validated['aksi'] === 'tolak' && in_array($locked->status, ['pending', 'ready'], true)) {
-                $locked->update(['status' => 'rejected']);
+                $updateData = ['status' => 'rejected'];
+                if ($locked->payment_status === 'pending_payment') {
+                    $updateData['payment_status'] = 'failed';
+                }
+                $locked->update($updateData);
                 Product::whereKey($locked->product_id)
                     ->lockForUpdate()
                     ->first()
