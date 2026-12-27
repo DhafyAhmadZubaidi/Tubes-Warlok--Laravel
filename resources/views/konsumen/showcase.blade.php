@@ -606,14 +606,29 @@ function productCard(d) {
     '</article>';
 }
 
-async function tambahKeReservasi(productId, langsungBeli = false) {
+const pendingCartProducts = new Set();
+
+async function tambahKeReservasi(productId, langsungBeli = false, triggerBtn = null) {
+    if (pendingCartProducts.has(productId)) return;
+    pendingCartProducts.add(productId);
+
     const qty = S.qtyDraft[productId] || 1;
+    const prevHtml = triggerBtn ? triggerBtn.innerHTML : null;
+    if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.classList.add("opacity-60", "cursor-wait");
+        if (!langsungBeli) {
+            triggerBtn.textContent = "Menyimpan...";
+        }
+    }
+
     try {
         const res = await fetch(ADD_CART_URL, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "X-Requested-With": "XMLHttpRequest",
                 "X-CSRF-TOKEN": CSRF_TOKEN
             },
             body: JSON.stringify({ product_id: productId, jumlah: qty })
@@ -637,6 +652,15 @@ async function tambahKeReservasi(productId, langsungBeli = false) {
         toast(payload.message);
     } catch (err) {
         toast("Terjadi kendala jaringan saat menyimpan barang.");
+    } finally {
+        pendingCartProducts.delete(productId);
+        if (triggerBtn && document.body.contains(triggerBtn)) {
+            triggerBtn.disabled = false;
+            triggerBtn.classList.remove("opacity-60", "cursor-wait");
+            if (prevHtml !== null) {
+                triggerBtn.innerHTML = prevHtml;
+            }
+        }
     }
 }
 
@@ -838,7 +862,7 @@ $("list").onclick = (e) => {
         render();
     }
     if (b.dataset.a === "cart") {
-        tambahKeReservasi(id, false);
+        tambahKeReservasi(id, false, b);
     }
     // Poin 6: Pembelian Langsung Menggunakan Verifikasi 2 Tahap
     if (b.dataset.a === "buy") {
@@ -853,7 +877,7 @@ $("list").onclick = (e) => {
                 "<p>Estimasi Bayar: <b class='text-[#E74C3C]'>" + estTotal + "</b></p>",
             confirmText: "Ya, Lanjut ke Checkout Reservasi",
             onConfirm: function () {
-                tambahKeReservasi(id, true);
+                tambahKeReservasi(id, true, b);
             }
         });
     }
@@ -863,7 +887,7 @@ $("ctable").onclick = (e) => {
     const b = e.target.closest("[data-a=modal-cart]");
     if (b) {
         $("dlg").close();
-        tambahKeReservasi(+b.dataset.id, false);
+        tambahKeReservasi(+b.dataset.id, false, b);
     }
 };
 $("cmpgo").onclick = compare;

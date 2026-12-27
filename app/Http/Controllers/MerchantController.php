@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\Store;
+use App\Services\ReservationExpirationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,6 +60,7 @@ class MerchantController extends Controller
     public function dashboard(): View
     {
         $store = $this->currentStore();
+        app(ReservationExpirationService::class)->expireOverdue(storeId: $store->id);
 
         $omzetSelesai = Reservation::where('store_id', $store->id)
             ->where('status', 'completed')
@@ -271,6 +273,12 @@ class MerchantController extends Controller
             abort(403, 'Anda tidak berhak menghapus produk toko lain.');
         }
 
+        if ($product->reservations()->exists()) {
+            return back()->withErrors([
+                'produk' => "Produk {$product->nama_produk} tidak dapat dihapus karena sudah terhubung dengan data reservasi. Gunakan fitur Nonaktifkan produk agar riwayat reservasi dan omzet toko tetap terjaga.",
+            ]);
+        }
+
         $nama = $product->nama_produk;
         $product->delete();
 
@@ -280,6 +288,7 @@ class MerchantController extends Controller
     public function reservasi(Request $request): View
     {
         $store = $this->currentStore();
+        app(ReservationExpirationService::class)->expireOverdue(storeId: $store->id);
         $filterStatus = $request->query('status', 'all');
 
         $query = Reservation::with(['user', 'product'])
@@ -314,7 +323,7 @@ class MerchantController extends Controller
             'aksi' => ['required', 'in:terima,selesai,tolak'],
         ]);
 
-        $flashSuccess = DB::transaction(function () use ($reservation, $store, $validated): ?string {
+        $result = DB::transaction(function () use ($reservation, $store, $validated): array {
             $locked = Reservation::whereKey($reservation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -323,14 +332,41 @@ class MerchantController extends Controller
                 abort(403, 'Anda hanya dapat mengelola reservasi untuk toko Anda sendiri.');
             }
 
-            if ($validated['aksi'] === 'terima' && $locked->status === 'pending') {
-                $locked->update(['status' => 'ready']);
-                return "Reservasi {$locked->kode_reservasi} diterima dan stok dikunci untuk pembeli.";
+            if (in_array($locked->status, ['completed', 'rejected', 'cancelled'], true)) {
+                return [
+                    'success' => null,
+                    'error' => "Reservasi {$locked->kode_reservasi} sudah berstatus final ({$locked->status}) dan tidak dapat diubah lagi.",
+                ];
             }
 
-            if ($validated['aksi'] === 'selesai' && in_array($locked->status, ['pending', 'ready'], true)) {
+            if ($validated['aksi'] === 'terima') {
+                if ($locked->status !== 'pending') {
+                    return [
+                        'success' => null,
+                        'error' => "Reservasi {$locked->kode_reservasi} hanya dapat diterima saat berstatus Menunggu Konfirmasi.",
+                    ];
+                }
+
+                $locked->update(['status' => 'ready']);
+                return [
+                    'success' => "Reservasi {$locked->kode_reservasi} diterima dan stok dikunci untuk pembeli.",
+                    'error' => null,
+                ];
+            }
+
+            if ($validated['aksi'] === 'selesai') {
+                if ($locked->status !== 'ready') {
+                    return [
+                        'success' => null,
+                        'error' => "Reservasi {$locked->kode_reservasi} harus diterima terlebih dahulu (Siap Ambil) sebelum ditandai selesai.",
+                    ];
+                }
+
                 $locked->update(['status' => 'completed']);
-                return "Pesanan {$locked->kode_reservasi} selesai diambil dan dibayar di lokasi.";
+                return [
+                    'success' => "Pesanan {$locked->kode_reservasi} selesai diambil dan dibayar di lokasi.",
+                    'error' => null,
+                ];
             }
 
             if ($validated['aksi'] === 'tolak' && in_array($locked->status, ['pending', 'ready'], true)) {
@@ -339,17 +375,23 @@ class MerchantController extends Controller
                     ->lockForUpdate()
                     ->first()
                     ?->increment('stok', $locked->jumlah);
-                return "Reservasi {$locked->kode_reservasi} ditolak dan stok telah dikembalikan.";
+                return [
+                    'success' => "Reservasi {$locked->kode_reservasi} ditolak dan stok telah dikembalikan.",
+                    'error' => null,
+                ];
             }
 
-            return null;
+            return [
+                'success' => null,
+                'error' => "Transisi status untuk reservasi {$locked->kode_reservasi} tidak valid.",
+            ];
         });
 
-        if ($flashSuccess !== null) {
-            return back()->with('success', $flashSuccess);
+        if ($result['error'] !== null) {
+            return back()->withErrors(['reservasi' => $result['error']]);
         }
 
-        return back();
+        return back()->with('success', $result['success']);
     }
 
     public function ulasan(): View

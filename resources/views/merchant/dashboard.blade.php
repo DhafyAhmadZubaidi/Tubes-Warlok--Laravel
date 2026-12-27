@@ -209,13 +209,23 @@
                 <form action="{{ route('merchant.reservasi.update', $firstPending) }}" method="POST">
                     @csrf
                     @method('PATCH')
-                    <input type="hidden" name="aksi" value="selesai">
-                    <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                        <span>Proses Ambil</span>
-                    </button>
+                    @if($firstPending->status === 'pending')
+                        <input type="hidden" name="aksi" value="terima">
+                        <button type="submit" class="w-full py-3 rounded-full bg-[#2C3E50] text-white font-bold text-xs hover:bg-slate-700 transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span>Terima</span>
+                        </button>
+                    @else
+                        <input type="hidden" name="aksi" value="selesai">
+                        <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span>Selesai Ambil</span>
+                        </button>
+                    @endif
                 </form>
                 <a href="{{ route('merchant.reservasi') }}" class="w-full py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-[#2C3E50] font-bold text-xs transition text-center">
                     Semua Antrean
