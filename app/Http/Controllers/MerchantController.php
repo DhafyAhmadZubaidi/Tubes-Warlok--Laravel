@@ -9,6 +9,7 @@ use App\Models\Store;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -313,20 +314,39 @@ class MerchantController extends Controller
             'aksi' => ['required', 'in:terima,selesai,tolak'],
         ]);
 
-        if ($validated['aksi'] === 'terima' && $reservation->status === 'pending') {
-            $reservation->update(['status' => 'ready']);
-            return back()->with('success', "Reservasi {$reservation->kode_reservasi} diterima dan stok dikunci untuk pembeli.");
-        }
+        $flashSuccess = DB::transaction(function () use ($reservation, $store, $validated): ?string {
+            $locked = Reservation::whereKey($reservation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($validated['aksi'] === 'selesai' && in_array($reservation->status, ['pending', 'ready'], true)) {
-            $reservation->update(['status' => 'completed']);
-            return back()->with('success', "Pesanan {$reservation->kode_reservasi} selesai diambil dan dibayar di lokasi.");
-        }
+            if ($locked->store_id !== $store->id) {
+                abort(403, 'Anda hanya dapat mengelola reservasi untuk toko Anda sendiri.');
+            }
 
-        if ($validated['aksi'] === 'tolak' && in_array($reservation->status, ['pending', 'ready'], true)) {
-            $reservation->product?->increment('stok', $reservation->jumlah);
-            $reservation->update(['status' => 'rejected']);
-            return back()->with('success', "Reservasi {$reservation->kode_reservasi} ditolak dan stok telah dikembalikan.");
+            if ($validated['aksi'] === 'terima' && $locked->status === 'pending') {
+                $locked->update(['status' => 'ready']);
+                return "Reservasi {$locked->kode_reservasi} diterima dan stok dikunci untuk pembeli.";
+            }
+
+            if ($validated['aksi'] === 'selesai' && in_array($locked->status, ['pending', 'ready'], true)) {
+                $locked->update(['status' => 'completed']);
+                return "Pesanan {$locked->kode_reservasi} selesai diambil dan dibayar di lokasi.";
+            }
+
+            if ($validated['aksi'] === 'tolak' && in_array($locked->status, ['pending', 'ready'], true)) {
+                $locked->update(['status' => 'rejected']);
+                Product::whereKey($locked->product_id)
+                    ->lockForUpdate()
+                    ->first()
+                    ?->increment('stok', $locked->jumlah);
+                return "Reservasi {$locked->kode_reservasi} ditolak dan stok telah dikembalikan.";
+            }
+
+            return null;
+        });
+
+        if ($flashSuccess !== null) {
+            return back()->with('success', $flashSuccess);
         }
 
         return back();

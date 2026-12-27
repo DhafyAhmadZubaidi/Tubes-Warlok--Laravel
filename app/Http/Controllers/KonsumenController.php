@@ -264,37 +264,47 @@ class KonsumenController extends Controller
             'metode_bayar' => ['required', 'string', 'max:100'],
         ]);
 
-        $query = CartItem::with(['product', 'store.user'])
-            ->where('user_id', Auth::id());
+        $result = DB::transaction(function () use ($validated): array {
+            $query = CartItem::with(['store.user'])
+                ->where('user_id', Auth::id());
 
-        if (! empty($validated['store_id'])) {
-            $query->where('store_id', $validated['store_id']);
-        }
-
-        $cartItems = $query->get();
-
-        if ($cartItems->isEmpty()) {
-            return back()->withErrors(['keranjang' => 'Keranjang reservasi Anda masih kosong.']);
-        }
-
-        foreach ($cartItems as $item) {
-            if (! $item->store || ! $item->store->isOperatingNow()) {
-                $namaToko = $item->store->nama_toko ?? 'Warung';
-                $jam = $item->store ? $item->store->jamKerjaLabel() : '-';
-                return back()->withErrors(['keranjang' => "{$namaToko} sedang tutup (Jam kerja: {$jam})."]);
+            if (! empty($validated['store_id'])) {
+                $query->where('store_id', $validated['store_id']);
             }
-            if (! $item->product || ! $item->product->is_aktif || $item->product->stok < $item->jumlah) {
-                $namaProduk = $item->product->nama_produk ?? 'Barang';
-                $sisa = $item->product->stok ?? 0;
-                return back()->withErrors(['keranjang' => "Stok {$namaProduk} tidak mencukupi (tersisa {$sisa})."]);
+
+            $cartItems = $query->orderBy('id')->lockForUpdate()->get();
+
+            if ($cartItems->isEmpty()) {
+                return ['error' => 'Keranjang reservasi Anda masih kosong.', 'jumlahTiket' => 0];
             }
-        }
 
-        $jumlahTiket = 0;
+            $productIds = $cartItems->pluck('product_id')->unique()->values();
+            $products = Product::whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-        DB::transaction(function () use ($cartItems, $validated, &$jumlahTiket) {
             foreach ($cartItems as $item) {
-                $item->product->decrement('stok', $item->jumlah);
+                if (! $item->store || ! $item->store->isOperatingNow()) {
+                    $namaToko = $item->store->nama_toko ?? 'Warung';
+                    $jam = $item->store ? $item->store->jamKerjaLabel() : '-';
+                    return ['error' => "{$namaToko} sedang tutup (Jam kerja: {$jam}).", 'jumlahTiket' => 0];
+                }
+
+                $product = $products->get($item->product_id);
+                if (! $product || ! $product->is_aktif || $product->stok < $item->jumlah) {
+                    $namaProduk = $product->nama_produk ?? 'Barang';
+                    $sisa = $product->stok ?? 0;
+                    return ['error' => "Stok {$namaProduk} tidak mencukupi (tersisa {$sisa}).", 'jumlahTiket' => 0];
+                }
+            }
+
+            $jumlahTiket = 0;
+
+            foreach ($cartItems as $item) {
+                $product = $products->get($item->product_id);
+                $product->decrement('stok', $item->jumlah);
 
                 do {
                     $kode = 'WLK-' . rand(1000, 9999);
@@ -306,7 +316,7 @@ class KonsumenController extends Controller
                     'store_id' => $item->store_id,
                     'product_id' => $item->product_id,
                     'jumlah' => $item->jumlah,
-                    'total_harga' => $item->product->harga * $item->jumlah,
+                    'total_harga' => $product->harga * $item->jumlah,
                     'durasi_menit' => (int) $validated['durasi_menit'],
                     'metode_bayar' => $validated['metode_bayar'],
                     'status' => 'pending',
@@ -316,11 +326,17 @@ class KonsumenController extends Controller
                 $item->delete();
                 $jumlahTiket++;
             }
+
+            return ['error' => null, 'jumlahTiket' => $jumlahTiket];
         });
+
+        if ($result['error'] !== null) {
+            return back()->withErrors(['keranjang' => $result['error']]);
+        }
 
         return redirect()
             ->route('konsumen.reservasi')
-            ->with('success', "Checkout berhasil. {$jumlahTiket} item pesanan telah dikunci stoknya (batas ambil {$validated['durasi_menit']} menit). Silakan ambil dan bayar di warung tujuan.");
+            ->with('success', "Checkout berhasil. {$result['jumlahTiket']} item pesanan telah dikunci stoknya (batas ambil {$validated['durasi_menit']} menit). Silakan ambil dan bayar di warung tujuan.");
     }
 
     public function reservasi(Request $request): View
@@ -384,12 +400,29 @@ class KonsumenController extends Controller
             abort(403);
         }
 
-        if (in_array($reservation->status, ['pending', 'ready'], true)) {
-            $reservation->product?->increment('stok', $reservation->jumlah);
-            $reservation->update(['status' => 'cancelled']);
-        }
+        $kode = $reservation->kode_reservasi;
 
-        return back()->with('success', "Reservasi {$reservation->kode_reservasi} dibatalkan dan kuota stok dikembalikan.");
+        DB::transaction(function () use ($reservation, &$kode) {
+            $locked = Reservation::whereKey($reservation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->user_id !== Auth::id()) {
+                abort(403);
+            }
+
+            $kode = $locked->kode_reservasi;
+
+            if (in_array($locked->status, ['pending', 'ready'], true)) {
+                $locked->update(['status' => 'cancelled']);
+                Product::whereKey($locked->product_id)
+                    ->lockForUpdate()
+                    ->first()
+                    ?->increment('stok', $locked->jumlah);
+            }
+        });
+
+        return back()->with('success', "Reservasi {$kode} dibatalkan dan kuota stok dikembalikan.");
     }
 
     public function ulasan(Request $request): View
