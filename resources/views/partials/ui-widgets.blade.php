@@ -86,7 +86,7 @@
 <!-- Indikator Ringkas Skala Font (Muncul Sesaat Saat Ctrl + (+)/(-) atau Ctrl + Scroll) -->
 <div id="warlokFontScaleHud"
      aria-live="polite"
-     class="pointer-events-none fixed bottom-5 left-5 z-50 hidden items-center gap-2 rounded-xl bg-[#2C3E50] px-3.5 py-2 text-xs font-bold text-white shadow-xl border border-white/15 transition-opacity duration-200 opacity-0">
+     class="pointer-events-none fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-[#2C3E50] px-3.5 py-2 text-xs font-bold text-white shadow-xl border border-white/15 transition-opacity duration-200 opacity-0">
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#ff8a7e] shrink-0">
         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607ZM10.5 7.5v6m3-3h-6" />
     </svg>

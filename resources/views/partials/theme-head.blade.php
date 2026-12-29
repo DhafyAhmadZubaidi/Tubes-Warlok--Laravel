@@ -24,8 +24,11 @@
 <style>
     html {
         transition: font-size 0.12s ease-out;
-        overflow-x: clip;
     }
+
+    .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
 
     body {
         font-family: 'Plus Jakarta Sans', sans-serif;

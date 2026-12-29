@@ -35,8 +35,8 @@
 
 <div class="min-h-screen flex flex-col lg:flex-row">
 
-    <!-- ================= 1. SIDEBAR KIRI (MENU UTAMA SESUAI ROLE) ================= -->
-    <aside class="w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:min-h-screen">
+    <!-- ================= 1. SIDEBAR KIRI (TETAP DIAM / STICKY SAAT SCROLL) ================= -->
+    <aside class="sidebar-scroll w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:sticky lg:top-0 lg:h-screen lg:max-h-screen lg:self-start lg:overflow-y-auto z-40">
         <div>
             <!-- Logo Aplikasi -->
             <div class="flex items-center gap-3 pb-4 border-b border-slate-600">
@@ -156,22 +156,9 @@
             </nav>
         </div>
 
-        <!-- Poin 8: Logout & Bantuan Warung di Sidebar HANYA untuk Admin (Konsumen & Merchant pindah ke pojok kanan atas) -->
-        @if($currentUser->isAdmin())
-            <div class="pt-4 border-t border-slate-600 mt-6 space-y-3">
-                <form action="{{ route('logout') }}" method="POST"
-                      data-verify-title="Konfirmasi Logout Admin"
-                      data-verify-message="Apakah Anda yakin ingin keluar dari sesi Administrator WarLok?"
-                      data-verify-button="Ya, Logout Sekarang">
-                    @csrf
-                    <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-                        </svg>
-                        <span>Logout Keluar</span>
-                    </button>
-                </form>
-
+        <!-- Bagian Pojok Bawah Sidebar: Tombol Logout untuk Semua User (+ Bantuan Warung khusus Admin) -->
+        <div class="pt-4 border-t border-slate-600/80 mt-6 space-y-2.5">
+            @if($currentUser->isAdmin())
                 <button type="button" onclick="openBantuanWarung()" class="w-full text-left bg-slate-800 hover:bg-slate-700 p-3 rounded-xl flex items-center gap-3 cursor-pointer transition">
                     <span class="w-8 h-8 rounded-full bg-[#E74C3C] flex items-center justify-center text-white shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -183,14 +170,21 @@
                         <p class="text-[10px] text-gray-400">Layanan Sistem 24/7</p>
                     </div>
                 </button>
-            </div>
-        @else
-            <div class="pt-4 border-t border-slate-700/80 mt-6">
-                <p class="text-[10px] text-slate-400 leading-relaxed px-1">
-                    Pengaturan Profil, Role Akun, Bantuan Warung, dan Logout tersedia pada menu foto profil di pojok kanan atas.
-                </p>
-            </div>
-        @endif
+            @endif
+
+            <form action="{{ route('logout') }}" method="POST"
+                  data-verify-title="Konfirmasi Logout Akun"
+                  data-verify-message="Apakah Anda yakin ingin keluar dari akun WarLok sekarang?"
+                  data-verify-button="Ya, Logout Sekarang">
+                @csrf
+                <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                    </svg>
+                    <span>Logout Keluar</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN BLADE) ================= -->
@@ -239,7 +233,7 @@
                     </a>
                 @endif
 
-                <!-- Poin 8: Foto Profil Pojok Kanan Atas (Dropdown Profil, Bantuan Warung, Logout untuk Semua User Kecuali Admin) -->
+                <!-- Foto Profil Pojok Kanan Atas (Dropdown Profil & Bantuan Warung untuk Semua User Kecuali Admin) -->
                 @if(! $currentUser->isAdmin())
                     <div class="relative">
                         <button type="button" id="topProfileDropdownBtn"
@@ -282,21 +276,6 @@
                                     </svg>
                                     <span>Bantuan Warung 24/7</span>
                                 </button>
-                            </div>
-
-                            <div class="pt-1.5 border-t border-gray-100 px-2">
-                                <form action="{{ route('logout') }}" method="POST"
-                                      data-verify-title="Konfirmasi Logout Akun"
-                                      data-verify-message="Apakah Anda yakin ingin keluar dari akun WarLok sekarang?"
-                                      data-verify-button="Ya, Logout">
-                                    @csrf
-                                    <button type="submit" class="w-full px-3 py-2 rounded-xl text-[#E74C3C] hover:bg-[#fdecea] font-extrabold flex items-center gap-2.5 cursor-pointer transition">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-                                        </svg>
-                                        <span>Logout Keluar</span>
-                                    </button>
-                                </form>
                             </div>
                         </div>
                     </div>
