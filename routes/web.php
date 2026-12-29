@@ -4,9 +4,11 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KonsumenController;
 use App\Http\Controllers\MerchantController;
+use App\Http\Controllers\MidtransWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'home'])->name('home');
+Route::post('/midtrans/webhook', [MidtransWebhookController::class, 'handle'])->name('midtrans.webhook');
 
 // ================= AUTENTIKASI (LOGIN, REGISTER, LOGOUT) =================
 Route::middleware('guest')->group(function () {
@@ -52,6 +54,7 @@ Route::prefix('konsumen')
 
         // Aksi Tiket Reservasi Aktif
         Route::post('/reservasi', [KonsumenController::class, 'storeReservasi'])->name('reservasi.store');
+        Route::post('/reservasi/midtrans/verify', [KonsumenController::class, 'verifyMidtransPayment'])->name('reservasi.midtrans.verify');
         Route::patch('/reservasi/{reservation}/selesai', [KonsumenController::class, 'selesaiReservasi'])->name('reservasi.selesai');
         Route::patch('/reservasi/{reservation}/batal', [KonsumenController::class, 'batalReservasi'])->name('reservasi.batal');
 

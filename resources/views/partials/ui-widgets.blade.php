@@ -195,7 +195,8 @@
         closeBtn.addEventListener('click', closeTwoStep);
 
         confirmBtn.addEventListener('click', function () {
-            if (!checkEl.checked) return;
+            if (!checkEl.checked || confirmBtn.disabled) return;
+            confirmBtn.disabled = true;
             const cb = pendingCallback;
             closeTwoStep();
             if (typeof cb === 'function') cb();
@@ -222,9 +223,17 @@
         document.addEventListener('submit', function (e) {
             const form = e.target;
             if (!(form instanceof HTMLFormElement)) return;
+            if (form.dataset.submitting === '1') {
+                e.preventDefault();
+                return;
+            }
             if (!form.hasAttribute('data-verify-title')) return;
             if (form.dataset.verifiedPassed === '1') {
                 form.dataset.verifiedPassed = '';
+                form.dataset.submitting = '1';
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+                    btn.disabled = true;
+                });
                 return;
             }
 
@@ -251,10 +260,15 @@
                 summaryHtml: summaryRows,
                 confirmText: form.getAttribute('data-verify-button') || 'Ya, Verifikasi & Lanjutkan',
                 onConfirm: function () {
+                    if (form.dataset.submitting === '1') return;
                     form.dataset.verifiedPassed = '1';
                     if (typeof form.requestSubmit === 'function') {
                         form.requestSubmit();
                     } else {
+                        form.dataset.submitting = '1';
+                        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+                            btn.disabled = true;
+                        });
                         form.submit();
                     }
                 }
