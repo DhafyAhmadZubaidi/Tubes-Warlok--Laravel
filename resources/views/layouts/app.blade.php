@@ -196,7 +196,7 @@
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN BLADE) ================= -->
     <div class="flex-1 flex flex-col min-h-screen min-w-0">
 
-        <!-- Header Atas dengan Ukuran Font, Dark Mode, Waktu Live, & Dropdown Profil -->
+        <!-- Header Atas dengan Waktu Live, Dark Mode, & Dropdown Profil -->
         <header class="bg-white border-b border-gray-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
             <div>
                 <h2 class="text-base font-extrabold text-[#2C3E50]">{{ $displayGreeting }}</h2>
@@ -213,14 +213,6 @@
                     <span class="warlok-live-date hidden sm:inline">{{ now()->translatedFormat('D, d F Y') }}</span>
                     <span class="hidden sm:inline text-gray-400">|</span>
                     <span class="warlok-live-time font-mono font-bold text-[#E74C3C]">{{ now()->format('H:i:s') }} WIB</span>
-                </div>
-
-                <!-- Poin 1: Pengatur Ukuran Font (A-, A, A+, A++) -->
-                <div class="inline-flex items-center bg-[#F5F5F5] border border-gray-300 rounded-xl p-0.5 text-[11px] font-extrabold" role="group" aria-label="Ukuran Font">
-                    <button type="button" data-set-font="sm" onclick="setWarlokFontSize('sm')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Kecil">A-</button>
-                    <button type="button" data-set-font="md" onclick="setWarlokFontSize('md')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Normal">A</button>
-                    <button type="button" data-set-font="lg" onclick="setWarlokFontSize('lg')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Besar">A+</button>
-                    <button type="button" data-set-font="xl" onclick="setWarlokFontSize('xl')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Sangat Besar">A++</button>
                 </div>
 
                 <!-- Poin 2: Toggle Dark Mode -->
@@ -259,7 +251,7 @@
                                     {{ strtoupper(substr($currentUser->name, 0, 1)) }}
                                 </span>
                             @endif
-                            <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[110px] truncate">{{ $currentUser->name }}</span>
+                            <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[7.5rem] truncate">{{ $currentUser->name }}</span>
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-500">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                             </svg>

@@ -71,7 +71,7 @@
         </div>
         <div class="p-3.5 rounded-xl bg-[#F5F5F5] border border-gray-200 space-y-1">
             <p class="font-extrabold text-[#2C3E50]">Panduan Singkat</p>
-            <p class="text-gray-600">1. Gunakan tombol <b>A- / A / A+ / A++</b> di bagian atas untuk menyesuaikan ukuran teks.</p>
+            <p class="text-gray-600">1. Gunakan pintasan <b>Ctrl + (+)</b> / <b>Ctrl + (-)</b> atau <b>Ctrl + Scroll Mouse Atas/Bawah</b> untuk memperbesar maupun memperkecil ukuran font secara otomatis (<b>Ctrl + 0</b> untuk reset).</p>
             <p class="text-gray-600">2. Anda dapat mengubah peran akun (Konsumen / Merchant) kapan saja melalui menu <b>Profil & Pengaturan Akun</b>.</p>
             <p class="text-gray-600">3. Reservasi barang mengunci stok warung sesuai durasi hold yang Anda pilih saat checkout.</p>
         </div>
@@ -83,27 +83,127 @@
     </div>
 </dialog>
 
+<!-- Indikator Ringkas Skala Font (Muncul Sesaat Saat Ctrl + (+)/(-) atau Ctrl + Scroll) -->
+<div id="warlokFontScaleHud"
+     aria-live="polite"
+     class="pointer-events-none fixed bottom-5 left-5 z-50 hidden items-center gap-2 rounded-xl bg-[#2C3E50] px-3.5 py-2 text-xs font-bold text-white shadow-xl border border-white/15 transition-opacity duration-200 opacity-0">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#ff8a7e] shrink-0">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607ZM10.5 7.5v6m3-3h-6" />
+    </svg>
+    <span id="warlokFontScaleText">Ukuran Font: 100%</span>
+</div>
+
 <script>
 (function () {
-    // ================= 1. PENGATUR UKURAN FONT (ACCESSIBILITY) =================
-    const fontMap = { sm: '14px', md: '16px', lg: '18px', xl: '20px' };
+    // ================= 1. SKALA FONT TERINTEGRASI (CTRL + (+)/(-)/0 & CTRL + SCROLL MOUSE) =================
+    const MIN_FONT_PX = 12;
+    const DEFAULT_FONT_PX = 16;
+    const MAX_FONT_PX = 24;
+    const hudEl = document.getElementById('warlokFontScaleHud');
+    const hudTextEl = document.getElementById('warlokFontScaleText');
+    let hudTimer = null;
+    let resizeTimer = null;
 
-    function syncFontButtons(activeSize) {
-        document.querySelectorAll('[data-set-font]').forEach(function (btn) {
-            const isMatch = btn.getAttribute('data-set-font') === activeSize;
-            btn.classList.toggle('font-btn-active', isMatch);
-        });
+    function getCurrentFontPx() {
+        const saved = parseFloat(localStorage.getItem('warlok_font_px') || String(DEFAULT_FONT_PX));
+        if (isNaN(saved)) return DEFAULT_FONT_PX;
+        return Math.min(MAX_FONT_PX, Math.max(MIN_FONT_PX, Math.round(saved)));
     }
 
-    window.setWarlokFontSize = function (size) {
-        if (!fontMap[size]) return;
-        localStorage.setItem('warlok_fontsize', size);
-        document.documentElement.style.fontSize = fontMap[size];
-        document.documentElement.setAttribute('data-fontsize', size);
-        syncFontButtons(size);
-    };
+    function showFontHud(px) {
+        if (!hudEl || !hudTextEl) return;
+        const pct = Math.round((px / DEFAULT_FONT_PX) * 100);
+        hudTextEl.textContent = 'Ukuran Font: ' + pct + '% (' + px + 'px)' + (px !== DEFAULT_FONT_PX ? ' | Ctrl+0 Reset' : '');
+        hudEl.classList.remove('hidden');
+        hudEl.classList.add('inline-flex');
+        requestAnimationFrame(function () {
+            hudEl.classList.remove('opacity-0');
+            hudEl.classList.add('opacity-100');
+        });
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(function () {
+            hudEl.classList.remove('opacity-100');
+            hudEl.classList.add('opacity-0');
+            setTimeout(function () {
+                if (hudEl.classList.contains('opacity-0')) {
+                    hudEl.classList.add('hidden');
+                    hudEl.classList.remove('inline-flex');
+                }
+            }, 200);
+        }, 1250);
+    }
 
-    syncFontButtons(localStorage.getItem('warlok_fontsize') || 'md');
+    function applyFontPx(nextPx, announce) {
+        const clamped = Math.min(MAX_FONT_PX, Math.max(MIN_FONT_PX, Math.round(nextPx)));
+        localStorage.setItem('warlok_font_px', String(clamped));
+        document.documentElement.style.fontSize = clamped + 'px';
+
+        if (announce) {
+            showFontHud(clamped);
+        }
+
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            window.dispatchEvent(new Event('resize'));
+        }, 140);
+    }
+
+    // Pintasan Keyboard: Ctrl + (+), Ctrl + (-), dan Ctrl + 0
+    window.addEventListener('keydown', function (e) {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+
+        const isZoomIn = e.key === '+' || e.key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd';
+        const isZoomOut = e.key === '-' || e.key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract';
+        const isZoomReset = e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0';
+
+        if (isZoomIn) {
+            e.preventDefault();
+            applyFontPx(getCurrentFontPx() + 1, true);
+        } else if (isZoomOut) {
+            e.preventDefault();
+            applyFontPx(getCurrentFontPx() - 1, true);
+        } else if (isZoomReset) {
+            e.preventDefault();
+            applyFontPx(DEFAULT_FONT_PX, true);
+        }
+    });
+
+    // Pintasan Mouse: Ctrl + Scroll Atas (Perbesar) & Ctrl + Scroll Bawah (Perkecil)
+    let wheelAccum = 0;
+    let lastWheelAt = 0;
+    const WHEEL_THRESHOLD = 50;
+
+    window.addEventListener('wheel', function (e) {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+
+        const now = Date.now();
+        if (now - lastWheelAt > 260) {
+            wheelAccum = 0;
+        }
+        lastWheelAt = now;
+
+        let delta = e.deltaY;
+        if (e.deltaMode === 1) delta *= 33;
+        else if (e.deltaMode === 2) delta *= 100;
+
+        if ((wheelAccum > 0 && delta < 0) || (wheelAccum < 0 && delta > 0)) {
+            wheelAccum = 0;
+        }
+
+        if (Math.abs(delta) >= WHEEL_THRESHOLD) {
+            wheelAccum = 0;
+            applyFontPx(getCurrentFontPx() + (delta < 0 ? 1 : -1), true);
+            return;
+        }
+
+        wheelAccum += delta;
+        if (Math.abs(wheelAccum) >= WHEEL_THRESHOLD) {
+            const dir = wheelAccum < 0 ? 1 : -1;
+            wheelAccum -= (wheelAccum < 0 ? -WHEEL_THRESHOLD : WHEEL_THRESHOLD);
+            applyFontPx(getCurrentFontPx() + dir, true);
+        }
+    }, { passive: false });
 
     // ================= 2. PENGATUR DARK MODE =================
     function syncThemeIcons() {

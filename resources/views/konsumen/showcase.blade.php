@@ -154,7 +154,7 @@
     </section>
 
     <!-- ===== LAYOUT UTAMA: ETALASE BARANG (KIRI) & PETA AKURAT LEAFLET (KANAN) ===== -->
-    <div class="gap-5 lg:grid lg:grid-cols-[1fr_370px] lg:items-start">
+    <div class="gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
 
         <!-- Kolom Katalog Barang & Header Etalase Warung Terpilih -->
         <div id="catalogCol" class="space-y-4 pb-20 min-w-0">
@@ -463,7 +463,7 @@ function renderStoreCards() {
         badge.textContent = visibleStores.length + " Warung Tersedia";
     }
 
-    let html = '<button type="button" data-store-card-id="0" onclick="pilihToko(0)" class="store-pill snap-start shrink-0 w-[210px] sm:w-[225px] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
+    let html = '<button type="button" data-store-card-id="0" onclick="pilihToko(0)" class="store-pill snap-start shrink-0 w-[13.25rem] sm:w-[14.25rem] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
         (S.storeId === 0 ? 'bg-[#2C3E50] text-white border-[#2C3E50] shadow-md' : 'bg-[#F5F5F5]/70 text-[#2C3E50] border-gray-200 hover:bg-white hover:border-[#E74C3C]') + '">' +
         '<div class="flex items-center justify-between mb-1">' +
             '<span class="text-xs font-extrabold uppercase tracking-wider">Semua Warung</span>' +
@@ -475,7 +475,7 @@ function renderStoreCards() {
 
     visibleStores.forEach((st, index) => {
         const active = S.storeId === st.id;
-        html += '<button type="button" data-store-card-id="' + st.id + '" onclick="pilihToko(' + st.id + ')" class="store-pill snap-start shrink-0 w-[245px] sm:w-[260px] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
+        html += '<button type="button" data-store-card-id="' + st.id + '" onclick="pilihToko(' + st.id + ')" class="store-pill snap-start shrink-0 w-[15.5rem] sm:w-[16.5rem] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
             (active ? 'bg-[#2C3E50] text-white border-[#E74C3C] ring-2 ring-[#E74C3C]/25 shadow-md' : 'bg-white text-[#2C3E50] border-gray-200 hover:border-[#E74C3C]') + '">' +
             '<div class="flex items-center justify-between gap-2 mb-1">' +
                 '<span class="inline-flex items-center gap-2 font-extrabold text-xs min-w-0">' +
