@@ -3,9 +3,9 @@
 -- Database: warlok_tubes
 -- Akun Admin    : username = admin          | password = WarlokPro123
 -- Akun Konsumen : username = Dhafy          | password = 12345678
--- Akun Merchant : username = warungberkah   | password = 12345678 (Warung Berkah Bojongsoang)
---                 username = kiosmajujaya   | password = 12345678 (Kios Maju Jaya)
---                 username = sembakomandiri | password = 12345678 (Toko Sembako Mandiri)
+-- Akun Merchant : username = warungberkah   | password = 12345678 (Warung Berkah Bojongsoang - 12 Produk)
+--                 username = kiosmajujaya   | password = 12345678 (Kios Maju Jaya - 12 Produk)
+--                 username = sembakomandiri | password = 12345678 (Toko Sembako Mandiri - 12 Produk)
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS `warlok_tubes`
@@ -16,7 +16,6 @@ USE `warlok_tubes`;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
--- Hapus data admin & konsumen lama terlebih dahulu jika tabel users sudah ada
 DROP TABLE IF EXISTS `cart_items`;
 DROP TABLE IF EXISTS `reviews`;
 DROP TABLE IF EXISTS `reservations`;
@@ -40,9 +39,10 @@ CREATE TABLE `users` (
   `email_verified_at` timestamp NULL DEFAULT NULL,
   `password` varchar(255) NOT NULL,
   `role` enum('admin','merchant','konsumen') NOT NULL DEFAULT 'konsumen',
-  `status_verifikasi` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  `status_verifikasi` enum('pending','approved','rejected') NOT NULL DEFAULT 'approved',
   `alamat` varchar(255) DEFAULT NULL,
   `no_identitas` varchar(255) DEFAULT NULL,
+  `foto_profil` varchar(255) DEFAULT NULL,
   `catatan_verifikasi` varchar(255) DEFAULT NULL,
   `remember_token` varchar(100) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
@@ -51,9 +51,6 @@ CREATE TABLE `users` (
   UNIQUE KEY `users_username_unique` (`username`),
   UNIQUE KEY `users_email_unique` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Pastikan tidak ada data admin atau konsumen lama
-DELETE FROM `users` WHERE `role` IN ('admin', 'konsumen');
 
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) NOT NULL,
@@ -88,15 +85,58 @@ CREATE TABLE `cache_locks` (
   PRIMARY KEY (`key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `jobs` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `queue` varchar(255) NOT NULL,
+  `payload` longtext NOT NULL,
+  `attempts` tinyint(3) UNSIGNED NOT NULL,
+  `reserved_at` int(10) UNSIGNED DEFAULT NULL,
+  `available_at` int(10) UNSIGNED NOT NULL,
+  `created_at` int(10) UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `jobs_queue_index` (`queue`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `job_batches` (
+  `id` varchar(255) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `total_jobs` int(11) NOT NULL,
+  `pending_jobs` int(11) NOT NULL,
+  `failed_jobs` int(11) NOT NULL,
+  `failed_job_ids` longtext NOT NULL,
+  `options` mediumtext DEFAULT NULL,
+  `cancelled_at` int(11) DEFAULT NULL,
+  `created_at` int(11) NOT NULL,
+  `finished_at` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `failed_jobs` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `uuid` varchar(255) NOT NULL,
+  `connection` text NOT NULL,
+  `queue` text NOT NULL,
+  `payload` longtext NOT NULL,
+  `exception` longtext NOT NULL,
+  `failed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `stores` (
   `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) UNSIGNED NOT NULL,
   `nama_toko` varchar(255) NOT NULL,
   `alamat_koordinat` varchar(255) NOT NULL,
+  `latitude` decimal(10,7) NOT NULL DEFAULT -6.9740000,
+  `longitude` decimal(10,7) NOT NULL DEFAULT 107.6308000,
   `nomor_legalitas` varchar(255) NOT NULL,
   `jarak_meter` int(11) NOT NULL DEFAULT 250,
   `sudut_peta` int(11) NOT NULL DEFAULT 45,
   `is_buka` tinyint(1) NOT NULL DEFAULT 1,
+  `jam_buka` varchar(10) NOT NULL DEFAULT '07:00',
+  `jam_tutup` varchar(10) NOT NULL DEFAULT '22:00',
+  `hari_operasional` varchar(100) NOT NULL DEFAULT 'Senin - Minggu',
   `target_bulanan` bigint(20) NOT NULL DEFAULT 20000000,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -136,12 +176,18 @@ CREATE TABLE `reservations` (
   `total_harga` int(11) NOT NULL,
   `durasi_menit` int(11) NOT NULL DEFAULT 30,
   `metode_bayar` varchar(255) NOT NULL DEFAULT 'Tunai / QRIS di Warung',
+  `payment_status` varchar(30) NOT NULL DEFAULT 'unpaid',
+  `midtrans_order_id` varchar(100) DEFAULT NULL,
+  `snap_token` varchar(255) DEFAULT NULL,
+  `payment_type` varchar(50) DEFAULT NULL,
+  `paid_at` timestamp NULL DEFAULT NULL,
   `status` enum('pending','ready','completed','rejected','cancelled') NOT NULL DEFAULT 'pending',
   `batas_ambil` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reservations_kode_reservasi_unique` (`kode_reservasi`),
+  KEY `reservations_midtrans_order_id_index` (`midtrans_order_id`),
   KEY `reservations_user_id_foreign` (`user_id`),
   KEY `reservations_store_id_foreign` (`store_id`),
   KEY `reservations_product_id_foreign` (`product_id`),
@@ -196,9 +242,12 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('0001_01_01_000000_create_users_table', 1),
 ('0001_01_01_000001_create_cache_table', 1),
 ('0001_01_01_000002_create_jobs_table', 1),
-('2026_12_11_000001_create_warlok_tables', 1);
+('2026_12_11_000001_create_warlok_tables', 1),
+('2026_12_16_000002_create_cart_items_table', 2),
+('2026_12_17_000003_add_ui_ux_columns_to_warlok_tables', 3),
+('2026_12_27_000004_add_payment_columns_to_reservations_table', 4);
 
--- SEED USERS BARU (Admin: WarlokPro123 | Konsumen Dhafy & Merchant: 12345678)
+-- SEED USERS (Admin: WarlokPro123 | Konsumen Dhafy & Merchant: 12345678)
 INSERT INTO `users` (`id`, `name`, `username`, `email`, `password`, `role`, `status_verifikasi`, `alamat`, `no_identitas`) VALUES
 (1, 'Administrator WarLok', 'admin', 'admin@warlok.id', '$2y$10$aum1AvGLdazTIbUT2i0xxeIKZ5guc9YYwwIfGb/W0INTAnTzcjW8q', 'admin', 'approved', 'Gedung Admin WarLok', 'ADM-001'),
 (2, 'Dhafy', 'Dhafy', 'dhafy@warlok.id', '$2y$10$PiJF28RhF8rp16xooIQineWB8/Ztd2fkGiKJChpiI/qftKtdUpa6W', 'konsumen', 'approved', 'Jl. Telekomunikasi Bojongsoang', 'NIM-1301220001'),
@@ -206,27 +255,56 @@ INSERT INTO `users` (`id`, `name`, `username`, `email`, `password`, `role`, `sta
 (4, 'Pemilik Kios Maju Jaya', 'kiosmajujaya', 'kiosmajujaya@warlok.id', '$2y$10$PiJF28RhF8rp16xooIQineWB8/Ztd2fkGiKJChpiI/qftKtdUpa6W', 'merchant', 'approved', 'Jl. Buahbatu No. 45', 'NIB-3204000002'),
 (5, 'Pemilik Toko Sembako Mandiri', 'sembakomandiri', 'sembakomandiri@warlok.id', '$2y$10$PiJF28RhF8rp16xooIQineWB8/Ztd2fkGiKJChpiI/qftKtdUpa6W', 'merchant', 'approved', 'Jl. Dayeuhkolot No. 12', 'NIB-3204000003');
 
--- SEED STORES (Sesuai 3 toko pada database db_warlok)
-INSERT INTO `stores` (`id`, `user_id`, `nama_toko`, `alamat_koordinat`, `nomor_legalitas`, `jarak_meter`, `sudut_peta`, `is_buka`, `target_bulanan`) VALUES
-(1, 3, 'Warung Berkah Bojongsoang', 'Jl. Telekomunikasi No. 1 (-6.9740, 107.6308)', 'NIB-3204000001', 150, 35, 1, 20000000),
-(2, 4, 'Kios Maju Jaya', 'Jl. Buahbatu No. 45 (-6.9685, 107.6345)', 'NIB-3204000002', 450, 145, 1, 18000000),
-(3, 5, 'Toko Sembako Mandiri', 'Jl. Dayeuhkolot No. 12 (-6.9810, 107.6275)', 'NIB-3204000003', 750, 260, 1, 25000000);
+-- SEED STORES (3 Warung Lokal Sekitar Kampus + Koordinat Leaflet + Jam Operasional)
+INSERT INTO `stores` (`id`, `user_id`, `nama_toko`, `alamat_koordinat`, `latitude`, `longitude`, `nomor_legalitas`, `jarak_meter`, `sudut_peta`, `is_buka`, `jam_buka`, `jam_tutup`, `hari_operasional`, `target_bulanan`) VALUES
+(1, 3, 'Warung Berkah Bojongsoang', 'Jl. Telekomunikasi No. 1 (-6.9740, 107.6308)', -6.9740000, 107.6308000, 'NIB-3204000001', 150, 35, 1, '06:30', '22:00', 'Senin - Minggu', 20000000),
+(2, 4, 'Kios Maju Jaya', 'Jl. Buahbatu No. 45 (-6.9712, 107.6338)', -6.9712000, 107.6338000, 'NIB-3204000002', 450, 145, 1, '07:00', '21:30', 'Senin - Sabtu', 18000000),
+(3, 5, 'Toko Sembako Mandiri', 'Jl. Dayeuhkolot No. 12 (-6.9776, 107.6272)', -6.9776000, 107.6272000, 'NIB-3204000003', 750, 260, 1, '07:30', '22:30', 'Senin - Minggu', 25000000);
 
--- SEED PRODUCTS (Sesuai 7 produk pada database db_warlok)
+-- SEED PRODUCTS (36 Produk Bahan Pokok Warung Madura = 12 Barang per Warung + Gambar Lokal)
 INSERT INTO `products` (`id`, `store_id`, `sku`, `nama_produk`, `kategori`, `satuan`, `harga`, `stok`, `stok_minimum`, `gambar`, `is_aktif`, `vote_sesuai`, `vote_kosong`) VALUES
-(1, 1, 'WRK-001', 'Indomie Goreng 85g', 'Makanan instan', 'Bungkus (Satuan)', 3500, 40, 10, 'indomie goreng cabe ijo.jpeg', 1, 24, 0),
-(2, 1, 'WRK-002', 'Beras Pandan Wangi', 'Bahan pokok', 'Karung 5kg', 72000, 3, 5, 'beras.jpeg', 1, 15, 0),
-(3, 1, 'WRK-003', 'Air Mineral 600ml', 'Minuman', 'Botol', 4000, 0, 10, 'air kemasan.jpeg', 0, 8, 3),
-(4, 2, 'KMJ-001', 'Telur Ayam Ras 1kg', 'Bahan pokok', 'Kilogram (kg)', 28000, 15, 5, 'telur.jpeg', 1, 19, 0),
+(1, 1, 'WRK-001', 'Indomie Goreng 85g', 'Makanan instan', 'Bungkus (Satuan)', 3500, 45, 10, 'indomie goreng cabe ijo.jpeg', 1, 24, 0),
+(2, 1, 'WRK-002', 'Beras Pandan Wangi 5kg', 'Bahan pokok', 'Karung 5kg', 72000, 12, 5, 'beras.jpeg', 1, 18, 0),
+(3, 1, 'WRK-003', 'Air Mineral 600ml', 'Minuman', 'Botol', 4000, 36, 10, 'air kemasan.jpeg', 1, 14, 1),
+(4, 2, 'KMJ-001', 'Telur Ayam Ras 1kg', 'Bahan pokok', 'Kilogram (kg)', 28000, 25, 5, 'telur.jpeg', 1, 19, 0),
 (5, 2, 'KMJ-002', 'Sabun Cuci Piring 400ml', 'Kebersihan', 'Pouch', 12500, 4, 5, 'sabun.jpeg', 1, 11, 0),
-(6, 3, 'TSM-001', 'Gas LPG 3kg', 'Bahan pokok', 'Tabung', 21000, 8, 5, NULL, 1, 14, 1),
-(7, 3, 'TSM-002', 'Kopi Sachet Renceng', 'Minuman', 'Renceng (10 Sachet)', 14000, 20, 5, NULL, 1, 16, 0);
+(6, 3, 'TSM-001', 'Gas LPG 3kg', 'Bahan pokok', 'Tabung', 21000, 14, 5, 'gas-lpg-3kg.jpg', 1, 16, 1),
+(7, 3, 'TSM-002', 'Kopi Sachet Renceng', 'Minuman', 'Renceng (10 Sachet)', 14000, 25, 5, 'kopi-renceng.jpg', 1, 16, 0),
+(8, 1, 'WRK-004', 'Minyak Goreng Sawit Pouch 1L', 'Bahan pokok', 'Pouch', 17500, 24, 5, 'minyak-goreng.jpg', 1, 21, 0),
+(9, 1, 'WRK-005', 'Telur Ayam Ras Segar 1kg', 'Bahan pokok', 'Kilogram (kg)', 28500, 20, 5, 'telur.jpeg', 1, 17, 0),
+(10, 1, 'WRK-006', 'Gula Pasir Putih Kristal 1kg', 'Bahan pokok', 'Kilogram (kg)', 17500, 18, 5, 'gula-pasir.jpg', 1, 15, 0),
+(11, 1, 'WRK-007', 'Tepung Terigu Serbaguna 1kg', 'Bahan pokok', 'Kilogram (kg)', 13500, 16, 5, 'tepung-terigu.jpg', 1, 13, 0),
+(12, 1, 'WRK-008', 'Gas LPG 3kg (Tukar Tabung)', 'Bahan pokok', 'Tabung', 22000, 4, 5, 'gas-lpg-3kg.jpg', 1, 19, 0),
+(13, 1, 'WRK-009', 'Indomie Kuah Soto Mie 70g', 'Makanan instan', 'Bungkus (Satuan)', 3300, 40, 10, 'indomie soto.jpeg', 1, 22, 0),
+(14, 1, 'WRK-010', 'Kecap Manis Botol 275ml', 'Bahan pokok', 'Botol', 15500, 14, 4, 'kecap-manis.jpg', 1, 12, 0),
+(15, 1, 'WRK-011', 'Kopi Susu Instan Renceng', 'Minuman', 'Renceng (10 Sachet)', 14500, 22, 5, 'kopi-renceng.jpg', 1, 16, 0),
+(16, 1, 'WRK-012', 'Air Mineral Galon Isi Ulang 19L', 'Minuman', 'Galon 19L', 20000, 15, 4, 'air-galon.jpg', 1, 14, 0),
+(17, 2, 'KMJ-003', 'Beras Setra Ramos Pulen 5kg', 'Bahan pokok', 'Karung 5kg', 71000, 14, 4, 'beras.jpeg', 1, 16, 0),
+(18, 2, 'KMJ-004', 'Minyak Goreng Sawit Pouch 2L', 'Bahan pokok', 'Pouch', 34500, 16, 5, 'minyak-goreng.jpg', 1, 18, 0),
+(19, 2, 'KMJ-005', 'Gula Pasir Putih Kristal 1kg', 'Bahan pokok', 'Kilogram (kg)', 17000, 22, 5, 'gula-pasir.jpg', 1, 14, 0),
+(20, 2, 'KMJ-006', 'Garam Dapur Beryodium 500g', 'Bahan pokok', 'Bungkus (Satuan)', 5500, 30, 6, 'garam-dapur.jpg', 1, 12, 0),
+(21, 2, 'KMJ-007', 'Margarin Serbaguna Sachet 200g', 'Bahan pokok', 'Bungkus (Satuan)', 9500, 20, 5, 'margarin.jpg', 1, 13, 0),
+(22, 2, 'KMJ-008', 'Sarden Kaleng Saus Cabai 155g', 'Makanan instan', 'Kaleng', 11500, 24, 5, 'sarden-kaleng.jpg', 1, 15, 0),
+(23, 2, 'KMJ-009', 'Saus Sambal Asli Botol 335ml', 'Bahan pokok', 'Botol', 14500, 15, 4, 'saus-sambal.jpg', 1, 11, 0),
+(24, 2, 'KMJ-010', 'Teh Celup Asli Kotak (Isi 25)', 'Minuman', 'Kotak', 7500, 28, 5, 'teh-celup.jpg', 1, 17, 0),
+(25, 2, 'KMJ-011', 'Susu Kental Manis Renceng', 'Minuman', 'Renceng (10 Sachet)', 15000, 20, 5, 'susu-kental-manis.jpg', 1, 14, 0),
+(26, 2, 'KMJ-012', 'Deterjen Bubuk Pakaian 800g', 'Kebersihan', 'Bungkus (Satuan)', 19500, 14, 4, 'deterjen-bubuk.jpg', 1, 10, 0),
+(27, 3, 'TSM-003', 'Beras Pandan Wangi Super 5kg', 'Bahan pokok', 'Karung 5kg', 70500, 18, 5, 'beras.jpeg', 1, 20, 0),
+(28, 3, 'TSM-004', 'Minyak Goreng Sawit Pouch 1L', 'Bahan pokok', 'Pouch', 17000, 30, 6, 'minyak-goreng.jpg', 1, 23, 0),
+(29, 3, 'TSM-005', 'Telur Ayam Ras Pilihan 1kg', 'Bahan pokok', 'Kilogram (kg)', 27500, 22, 5, 'telur.jpeg', 1, 18, 0),
+(30, 3, 'TSM-006', 'Gula Pasir Putih Kristal 1kg', 'Bahan pokok', 'Kilogram (kg)', 17200, 26, 5, 'gula-pasir.jpg', 1, 15, 0),
+(31, 3, 'TSM-007', 'Tepung Terigu Serbaguna 1kg', 'Bahan pokok', 'Kilogram (kg)', 13000, 20, 5, 'tepung-terigu.jpg', 1, 14, 0),
+(32, 3, 'TSM-008', 'Garam Dapur Beryodium 500g', 'Bahan pokok', 'Bungkus (Satuan)', 5000, 32, 6, 'garam-dapur.jpg', 1, 11, 0),
+(33, 3, 'TSM-009', 'Indomie Goreng 85g', 'Makanan instan', 'Bungkus (Satuan)', 3400, 50, 10, 'indomie goreng cabe ijo.jpeg', 1, 25, 0),
+(34, 3, 'TSM-010', 'Sarden Kaleng Saus Cabai 155g', 'Makanan instan', 'Kaleng', 11000, 18, 5, 'sarden-kaleng.jpg', 1, 13, 0),
+(35, 3, 'TSM-011', 'Kecap Manis Botol 275ml', 'Bahan pokok', 'Botol', 15000, 16, 4, 'kecap-manis.jpg', 1, 12, 0),
+(36, 3, 'TSM-012', 'Air Mineral Galon Isi Ulang 19L', 'Minuman', 'Galon 19L', 19500, 4, 5, 'air-galon.jpg', 1, 15, 0);
 
-INSERT INTO `reservations` (`id`, `kode_reservasi`, `user_id`, `store_id`, `product_id`, `jumlah`, `total_harga`, `durasi_menit`, `metode_bayar`, `status`) VALUES
-(1, 'WLK-8821', 2, 1, 1, 2, 7000, 30, 'Tunai / QRIS di Warung', 'ready'),
-(2, 'WLK-8822', 2, 2, 4, 1, 28000, 30, 'Bayar Tunai di Tempat', 'completed');
+INSERT INTO `reservations` (`id`, `kode_reservasi`, `user_id`, `store_id`, `product_id`, `jumlah`, `total_harga`, `durasi_menit`, `metode_bayar`, `payment_status`, `status`) VALUES
+(1, 'WLK-8821', 2, 1, 1, 2, 7000, 30, 'Tunai / QRIS di Warung', 'unpaid', 'ready'),
+(2, 'WLK-8822', 2, 2, 4, 1, 28000, 30, 'Bayar Tunai di Tempat', 'paid', 'completed');
 
 INSERT INTO `reviews` (`id`, `user_id`, `store_id`, `rating`, `status_akurasi`, `komentar`, `balasan_merchant`) VALUES
-(1, 2, 1, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Stok Indomie Goreng dan Beras Pandan Wangi di Warung Berkah Bojongsoang sangat akurat sesuai aplikasi.', 'Terima kasih atas ulasannya, ditunggu kunjungan berikutnya di Warung Berkah Bojongsoang.');
+(1, 2, 1, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Stok Indomie Goreng, Minyak Goreng, dan Beras Pandan Wangi di Warung Berkah Bojongsoang sangat lengkap dan akurat sesuai aplikasi.', 'Terima kasih atas ulasannya, ditunggu kunjungan berikutnya di Warung Berkah Bojongsoang.');
 
 SET FOREIGN_KEY_CHECKS = 1;
