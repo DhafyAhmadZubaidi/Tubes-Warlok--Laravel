@@ -14,21 +14,27 @@ return new class extends Migration
             });
         }
 
-        if (Schema::hasIndex('reviews', 'reviews_user_id_store_id_unique')) {
-            Schema::table('reviews', function (Blueprint $table) {
-                $table->dropUnique('reviews_user_id_store_id_unique');
-            });
-        }
-
         if (! Schema::hasIndex('reviews', 'reviews_user_store_product_unique')) {
             Schema::table('reviews', function (Blueprint $table) {
                 $table->unique(['user_id', 'store_id', 'product_id'], 'reviews_user_store_product_unique');
+            });
+        }
+
+        if (Schema::hasIndex('reviews', 'reviews_user_id_store_id_unique')) {
+            Schema::table('reviews', function (Blueprint $table) {
+                $table->dropUnique('reviews_user_id_store_id_unique');
             });
         }
     }
 
     public function down(): void
     {
+        if (! Schema::hasIndex('reviews', 'reviews_user_id_store_id_unique')) {
+            Schema::table('reviews', function (Blueprint $table) {
+                $table->unique(['user_id', 'store_id'], 'reviews_user_id_store_id_unique');
+            });
+        }
+
         if (Schema::hasIndex('reviews', 'reviews_user_store_product_unique')) {
             Schema::table('reviews', function (Blueprint $table) {
                 $table->dropUnique('reviews_user_store_product_unique');
