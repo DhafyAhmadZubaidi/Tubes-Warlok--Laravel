@@ -27,8 +27,10 @@ class Product extends Model
         'kopi-renceng.jpg',
         'teh-celup.jpg',
         'susu-kental-manis.jpg',
+        'susu-uht.png',
         'sabun.jpeg',
         'deterjen-bubuk.jpg',
+        'tisu-wajah.png',
     ];
 
     protected $fillable = [

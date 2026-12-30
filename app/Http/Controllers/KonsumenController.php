@@ -638,6 +638,7 @@ class KonsumenController extends Controller
     {
         $selectedStoreId = $request->query('store_id');
 
+<<<<<<< HEAD
         $stores = Store::all();
 
         $productsForVote = Product::with('store')
@@ -648,13 +649,27 @@ class KonsumenController extends Controller
         $products = Product::orderBy('nama_produk')->get();
 
         $reviews = Review::with(['user', 'store', 'product'])
+=======
+        $reviews = Review::with(['user', 'store'])
+>>>>>>> origin/main
             ->when($selectedStoreId, fn ($q) => $q->where('store_id', $selectedStoreId))
             ->latest()
             ->get();
 
+<<<<<<< HEAD
         return view('konsumen.ulasan', compact(
             'stores', 'products', 'productsForVote', 'reviews', 'selectedStoreId'
         ));
+=======
+        $eligibleStoreIds = Reservation::where('user_id', Auth::id())
+            ->where('status', 'completed')
+            ->pluck('store_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        return view('konsumen.ulasan', compact('stores', 'reviews', 'selectedStoreId', 'eligibleStoreIds'));
+>>>>>>> origin/main
     }
 
     public function storeUlasan(Request $request): RedirectResponse

@@ -375,31 +375,38 @@ function updateLeafletMap(visibleStores) {
         });
 
         const popupHtml =
-            '<div style="min-width:190px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12px;line-height:1.45;">' +
-                '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">' + esc(st.name) + '</div>' +
-                '<div style="color:#64748b;font-size:11px;margin-bottom:4px;">' + esc(st.address || '') + '</div>' +
+            '<div style="min-width:210px;max-width:250px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12px;line-height:1.45;">' +
+                '<div style="font-weight:800;font-size:13px;margin-bottom:3px;">' + esc(st.name) + '</div>' +
+                '<div style="font-size:11px;margin-bottom:5px;opacity:0.85;"><b>Alamat:</b> ' + esc(st.address || '-') + '</div>' +
                 '<div style="font-weight:700;color:' + (st.open ? '#059669' : '#dc2626') + ';font-size:11px;">' +
                     (st.open ? 'Sedang Buka' : 'Sedang Tutup') + ' &bull; ' + esc(st.jam_kerja) +
                 '</div>' +
-                '<div style="font-size:11px;margin-top:2px;">' + esc(st.hari_operasional) + ' &bull; Jarak <b>' + esc(km(st.dist)) + '</b></div>' +
+                '<div style="font-size:11px;margin-top:2px;">' + esc(st.hari_operasional) + ' &bull; Jarak <b>' + esc(km(st.dist)) + '</b> &bull; ' + Number(st.ready_products) + ' produk</div>' +
                 '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;background:#E74C3C;color:#fff;font-weight:700;font-size:11px;border:0;cursor:pointer;">' +
                     (isSelected ? 'Tampilkan Semua Warung' : 'Buka Etalase Warung Ini') +
                 '</button>' +
             '</div>';
 
         const marker = L.marker([st.lat, st.lng], { icon: icon })
-            .bindPopup(popupHtml)
+            .bindPopup(popupHtml, {
+                maxWidth: 245,
+                autoPanPaddingTopLeft: L.point(50, 14),
+                autoPanPaddingBottomRight: L.point(14, 14)
+            })
             .addTo(storeMarkersLayer);
 
         storeMarkerById[st.id] = marker;
 
-        legendHtml += '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left cursor-pointer transition ' +
+        legendHtml += '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" class="w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg text-left cursor-pointer transition ' +
             (isSelected ? 'bg-[#fdecea] text-[#E74C3C] font-bold' : 'hover:bg-slate-100 text-[#2C3E50]') + '">' +
-            '<span class="flex items-center gap-2 truncate pr-2">' +
-                '<span class="w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:' + pinColor + '">' + (idx + 1) + '</span>' +
-                '<span class="truncate">' + esc(st.name) + '</span>' +
+            '<span class="flex items-start gap-2 min-w-0 flex-1">' +
+                '<span class="w-4 h-4 mt-0.5 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:' + pinColor + '">' + (idx + 1) + '</span>' +
+                '<span class="min-w-0 flex-1">' +
+                    '<span class="block truncate font-bold">' + esc(st.name) + '</span>' +
+                    '<span class="block truncate text-[10px] font-normal ' + (isSelected ? 'text-[#E74C3C]/80' : 'text-gray-400') + '" title="' + esc(st.address || '') + '">' + esc(st.address || '-') + '</span>' +
+                '</span>' +
             '</span>' +
-            '<span class="text-[10px] shrink-0 font-semibold">' + esc(km(st.dist)) + '</span>' +
+            '<span class="text-[10px] shrink-0 font-semibold mt-0.5">' + esc(km(st.dist)) + '</span>' +
         '</button>';
     });
 
@@ -523,6 +530,9 @@ function renderStoreCards() {
             '<p class="text-[11px] flex items-center gap-1 ' + (active ? 'text-slate-300' : 'text-gray-500') + '">' +
                 SVG_CLOCK + '<span>' + esc(st.jam_kerja) + '</span>' +
             '</p>' +
+            '<p class="text-[10px] flex items-center gap-1 mt-0.5 ' + (active ? 'text-slate-300' : 'text-gray-400') + '" title="' + esc(st.address || '') + '">' +
+                '<span class="shrink-0">' + SVG_PIN + '</span><span class="truncate">' + esc(st.address || '-') + '</span>' +
+            '</p>' +
             '<div class="flex items-center justify-between text-[11px] ' + (active ? 'text-slate-200' : 'text-gray-600') + ' mt-2 pt-1.5 border-t ' + (active ? 'border-white/10' : 'border-slate-100') + '">' +
                 '<span class="inline-flex items-center gap-1">' + esc(km(st.dist)) + ' &bull; ' + SVG_STAR + ' ' + esc(formatRate(st.rate)) + '</span>' +
                 '<span class="font-bold ' + (active ? 'text-[#ff8a7e]' : 'text-[#E74C3C]') + '">' + Number(st.ready_products) + ' produk</span>' +
@@ -562,7 +572,8 @@ function renderSelectedStoreBanner() {
                     '</div>' +
                     '<h3 class="text-lg font-extrabold text-[#2C3E50]">' + esc(st.name) + '</h3>' +
                     '<p class="text-gray-600 font-semibold">Jam Kerja: ' + esc(st.hari_operasional) + ' &bull; ' + esc(st.jam_kerja) + '</p>' +
-                    '<p class="text-gray-500">' + esc(st.address) + ' &bull; Jarak <b>' + esc(km(st.dist)) + '</b> &bull; Rating <b>' + esc(formatRate(st.rate)) + '</b></p>' +
+                    '<p class="text-gray-600 flex items-start gap-1"><span class="text-[#E74C3C] mt-0.5 shrink-0">' + SVG_PIN + '</span><span><b>Alamat Lengkap:</b> ' + esc(st.address || '-') + '</span></p>' +
+                    '<p class="text-gray-500">Jarak <b>' + esc(km(st.dist)) + '</b> &bull; Rating <b>' + esc(formatRate(st.rate)) + '</b> &bull; ' + Number(st.ready_products) + ' produk siap dipesan</p>' +
                 '</div>' +
             '</div>' +
             '<div class="flex flex-wrap gap-2 text-xs shrink-0">' +
@@ -711,10 +722,14 @@ function render() {
         ? "Katalog Barang — " + labelToko + " (" + r.length + " produk)"
         : "Tidak ada produk ditemukan pada " + labelToko;
 
+    const emptyDesc = (activeStore && activeStore.total_products === 0)
+        ? 'Warung ini sudah terdaftar di peta, namun pemilik warung belum menambahkan produk ke etalase.'
+        : 'Coba pilih Semua Warung, perbesar radius jarak, atau hapus kata kunci pencarian.';
+
     $("list").innerHTML = r.length ? r.map(productCard).join("") :
         '<div class="md:col-span-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white p-8 text-center space-y-2">' +
-            '<h4 class="text-base font-bold text-[#2C3E50]">Tidak ada barang pada filter ini</h4>' +
-            '<p class="text-xs text-gray-500">Coba pilih Semua Warung, perbesar radius jarak, atau hapus kata kunci pencarian.</p>' +
+            '<h4 class="text-base font-bold text-[#2C3E50]">' + (activeStore && activeStore.total_products === 0 ? 'Belum ada produk di warung ini' : 'Tidak ada barang pada filter ini') + '</h4>' +
+            '<p class="text-xs text-gray-500">' + emptyDesc + '</p>' +
             '<button type="button" id="widen" class="mt-2 px-4 py-2 rounded-xl bg-[#E74C3C] text-white text-xs font-bold cursor-pointer">Reset Filter & Tampilkan Semua</button>' +
         '</div>';
 
@@ -944,6 +959,23 @@ $("cmpclr").onclick = () => { S.cmp = []; render(); };
 $("dclose").onclick = () => $("dlg").close();
 
 render();
-setTimeout(() => leafletMap.invalidateSize(), 200);
+setTimeout(() => {
+    leafletMap.invalidateSize();
+    if (S.storeId && storeMarkerById[S.storeId]) {
+        const st = STORES.find((x) => x.id === S.storeId);
+        if (st) {
+            leafletMap.setView([st.lat, st.lng], 16);
+            storeMarkerById[S.storeId].openPopup();
+        }
+    } else if (STORES.length > 0) {
+        const nearbyPoints = [[userPos.lat, userPos.lng]];
+        STORES.forEach((st) => {
+            if (st.dist <= 10000) nearbyPoints.push([st.lat, st.lng]);
+        });
+        if (nearbyPoints.length > 1) {
+            leafletMap.fitBounds(nearbyPoints, { padding: [24, 24], maxZoom: 15 });
+        }
+    }
+}, 200);
 </script>
 @endpush
