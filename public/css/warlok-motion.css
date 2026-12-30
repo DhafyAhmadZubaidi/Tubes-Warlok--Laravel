@@ -101,6 +101,38 @@ html.dark {
 }
 
 /* --------------------------------------------------------------------------
+   1b. Circular Reveal Theme Transition (View Transitions API)
+   Scoped to html.wl-theme-transitioning so MPA navigation transitions stay intact.
+   -------------------------------------------------------------------------- */
+html.wl-theme-transitioning .wl-vt-brand,
+html.wl-theme-transitioning .wl-vt-greeting,
+html.wl-theme-transitioning .wl-vt-hero,
+html.wl-theme-transitioning .wl-vt-header {
+    view-transition-name: none !important;
+}
+
+html.wl-theme-transitioning,
+html.wl-theme-transitioning *,
+html.wl-theme-transitioning *::before,
+html.wl-theme-transitioning *::after {
+    transition: none !important;
+}
+
+html.wl-theme-transitioning::view-transition-old(root),
+html.wl-theme-transitioning::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+html.wl-theme-transitioning::view-transition-old(root) {
+    z-index: 1;
+}
+
+html.wl-theme-transitioning::view-transition-new(root) {
+    z-index: 9999;
+}
+
+/* --------------------------------------------------------------------------
    13. Sticky Header Enhancement (Scroll Elevation & Subtle Backdrop)
    -------------------------------------------------------------------------- */
 header.sticky {

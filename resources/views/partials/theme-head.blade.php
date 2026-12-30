@@ -21,12 +21,17 @@
     };
 </script>
 <style>
+    html {
+        background-color: #F5F5F5;
+    }
+    html.dark {
+        background-color: #0F172A;
+    }
     body {
         font-family: 'Plus Jakarta Sans', sans-serif;
         background-color: #F5F5F5;
         color: #2C3E50;
         -webkit-font-smoothing: antialiased;
-        transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     /* Pastikan teks mikro juga ikut membesar/mengecil proporsional dengan root font-size */
@@ -149,4 +154,4 @@
         color: #F1F5F9 !important;
     }
 </style>
-<link rel="stylesheet" href="{{ asset('css/warlok-motion.css') }}">
+<link rel="stylesheet" href="{{ asset('css/warlok-motion.css') }}?v={{ filemtime(public_path('css/warlok-motion.css')) }}">

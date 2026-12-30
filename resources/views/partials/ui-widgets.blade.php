@@ -106,16 +106,114 @@
     syncFontButtons(localStorage.getItem('warlok_fontsize') || 'md');
 
     // ================= 2. PENGATUR DARK MODE =================
+    let isThemeTransitioning = false;
+
     function syncThemeIcons() {
         const isDark = document.documentElement.classList.contains('dark');
         document.querySelectorAll('.icon-theme-sun').forEach((el) => el.classList.toggle('hidden', !isDark));
         document.querySelectorAll('.icon-theme-moon').forEach((el) => el.classList.toggle('hidden', isDark));
+        document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(isDark));
+        });
     }
 
-    window.toggleWarlokDarkMode = function () {
-        const isDark = document.documentElement.classList.toggle('dark');
-        localStorage.setItem('warlok_theme', isDark ? 'dark' : 'light');
+    function applyTheme(nextDark) {
+        document.documentElement.classList.toggle('dark', nextDark);
+        localStorage.setItem('warlok_theme', nextDark ? 'dark' : 'light');
         syncThemeIcons();
+    }
+
+    function resolveThemeOrigin(evt, triggerEl) {
+        const resolvedBtn =
+            (triggerEl instanceof Element ? triggerEl : null) ||
+            (evt && evt.currentTarget instanceof Element ? evt.currentTarget : null) ||
+            (evt && evt.target instanceof Element ? evt.target.closest('[data-theme-toggle], button') : null) ||
+            document.querySelector('[data-theme-toggle]');
+
+        let x;
+        let y;
+
+        if (resolvedBtn) {
+            const rect = resolvedBtn.getBoundingClientRect();
+            x = rect.left + rect.width / 2;
+            y = rect.top + rect.height / 2;
+        } else if (evt && typeof evt.clientX === 'number' && typeof evt.clientY === 'number' && (evt.clientX !== 0 || evt.clientY !== 0)) {
+            x = evt.clientX;
+            y = evt.clientY;
+        } else {
+            x = window.innerWidth / 2;
+            y = window.innerHeight / 2;
+        }
+
+        const vw = Math.max(window.innerWidth, document.documentElement.clientWidth || 0);
+        const vh = Math.max(window.innerHeight, document.documentElement.clientHeight || 0);
+        const endRadius = Math.ceil(Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y))) + 2;
+
+        return { x, y, endRadius };
+    }
+
+    window.toggleWarlokDarkMode = function (evt, triggerEl) {
+        if (isThemeTransitioning) return;
+
+        const root = document.documentElement;
+        const nextDark = !root.classList.contains('dark');
+        const prefersReducedMotion =
+            (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+            root.classList.contains('wl-reduced-motion');
+
+        if (typeof document.startViewTransition !== 'function' || prefersReducedMotion) {
+            applyTheme(nextDark);
+            return;
+        }
+
+        const { x, y, endRadius } = resolveThemeOrigin(evt, triggerEl);
+        isThemeTransitioning = true;
+        root.classList.add('wl-theme-transitioning');
+        root.style.setProperty('--wl-theme-origin-x', `${x}px`);
+        root.style.setProperty('--wl-theme-origin-y', `${y}px`);
+        root.style.setProperty('--wl-theme-radius', `${endRadius}px`);
+
+        const cleanup = function () {
+            root.classList.remove('wl-theme-transitioning');
+            root.style.removeProperty('--wl-theme-origin-x');
+            root.style.removeProperty('--wl-theme-origin-y');
+            root.style.removeProperty('--wl-theme-radius');
+            isThemeTransitioning = false;
+        };
+
+        let transition;
+        try {
+            transition = document.startViewTransition(function () {
+                applyTheme(nextDark);
+            });
+        } catch (err) {
+            applyTheme(nextDark);
+            cleanup();
+            return;
+        }
+
+        transition.ready
+            .then(function () {
+                root.animate(
+                    {
+                        clipPath: [
+                            `circle(0px at ${x}px ${y}px)`,
+                            `circle(${endRadius}px at ${x}px ${y}px)`
+                        ]
+                    },
+                    {
+                        duration: 580,
+                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        pseudoElement: '::view-transition-new(root)',
+                        fill: 'both'
+                    }
+                );
+            })
+            .catch(function () {
+                // Transition skipped/aborted by browser (e.g. tab hidden); theme already applied
+            });
+
+        transition.finished.finally(cleanup);
     };
 
     syncThemeIcons();
