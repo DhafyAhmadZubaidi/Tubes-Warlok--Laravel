@@ -91,11 +91,27 @@ class Store extends Model
         return $this->hasMany(Review::class);
     }
 
+    /**
+     * Rating toko = rata-rata dari rating pelayanan dan rating produk.
+     * Rating produk dirata-rata per produk terlebih dahulu.
+     * Satu-satunya rumus rating toko, dipakai konsumen & merchant.
+     */
     public function averageRating(): ?float
     {
-        $avg = $this->reviews()->avg('rating');
+        $reviews = $this->reviews;
 
-        return $avg !== null ? round((float) $avg, 1) : null;
+        $pelayanan = $reviews->whereNull('product_id')->avg('rating');
+
+        $produk = $reviews->whereNotNull('product_id')
+            ->groupBy('product_id')
+            ->map(fn ($ulasanProduk) => $ulasanProduk->avg('rating'))
+            ->avg();
+
+        $final = collect([$pelayanan, $produk])
+            ->filter(fn ($nilai) => $nilai !== null)
+            ->avg();
+
+        return $final !== null ? round((float) $final, 1) : null;
     }
 
     public function jamKerjaLabel(): string

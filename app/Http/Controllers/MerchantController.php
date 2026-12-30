@@ -542,7 +542,7 @@ class MerchantController extends Controller
             ->orderByDesc('vote_kosong')
             ->get();
 
-        $avgRating = $reviews->count() > 0 ? round((float) $reviews->avg('rating'), 1) : 0.0;
+       $avgRating = (float) Auth::user()->store->averageRating();
         $laporanTidakAkurat = $reviews->filter(fn ($r) => ! str_contains($r->status_akurasi, 'Akurat Sesuai'))->count();
 
         return view('merchant.ulasan', compact('store', 'reviews', 'products', 'avgRating', 'laporanTidakAkurat'));
