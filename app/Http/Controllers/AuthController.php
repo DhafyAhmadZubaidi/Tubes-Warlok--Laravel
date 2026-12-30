@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Store;
 use App\Models\User;
+use App\Services\AddressGeocoderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -75,7 +77,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, AddressGeocoderService $geocoder): RedirectResponse
     {
         $rules = [
             'role' => ['required', 'in:konsumen,merchant'],
@@ -91,6 +93,10 @@ class AuthController extends Controller
             $rules['nama_toko'] = ['required', 'string', 'max:255'];
             $rules['jam_buka'] = ['nullable', 'date_format:H:i'];
             $rules['jam_tutup'] = ['nullable', 'date_format:H:i'];
+            $rules['hari_operasional'] = ['nullable', 'string', Rule::in(Store::HARI_OPERASIONAL_OPTIONS)];
+            $rules['latitude'] = ['nullable', 'numeric', 'between:-90,90'];
+            $rules['longitude'] = ['nullable', 'numeric', 'between:-180,180'];
+            $rules['coords_confirmed'] = ['nullable', 'boolean'];
         }
 
         $validated = $request->validate($rules);
@@ -108,13 +114,32 @@ class AuthController extends Controller
         ]);
 
         if ($user->role === 'merchant') {
-            $lat = -6.9733 + (rand(-35, 35) / 10000);
-            $lng = 107.6305 + (rand(-35, 35) / 10000);
+            $hasExplicitCoords = $request->boolean('coords_confirmed')
+                && isset($validated['latitude'], $validated['longitude']);
+
+            if ($hasExplicitCoords) {
+                $lat = round((float) $validated['latitude'], 7);
+                $lng = round((float) $validated['longitude'], 7);
+            } else {
+                // Jika merchant hanya mengetik alamat lengkap tanpa menggeser pin peta,
+                // lakukan geocoding otomatis dari alamat yang dimasukkan.
+                $geocoded = $geocoder->geocodeFirst($validated['alamat']);
+                if ($geocoded !== null) {
+                    $lat = $geocoded['lat'];
+                    $lng = $geocoded['lng'];
+                } elseif (isset($validated['latitude'], $validated['longitude'])) {
+                    $lat = round((float) $validated['latitude'], 7);
+                    $lng = round((float) $validated['longitude'], 7);
+                } else {
+                    $lat = Store::CAMPUS_LAT;
+                    $lng = Store::CAMPUS_LNG;
+                }
+            }
 
             Store::create([
                 'user_id' => $user->id,
                 'nama_toko' => $validated['nama_toko'],
-                'alamat_koordinat' => $validated['alamat'],
+                'alamat_koordinat' => trim($validated['alamat']),
                 'latitude' => $lat,
                 'longitude' => $lng,
                 'nomor_legalitas' => $validated['no_identitas'],
@@ -123,7 +148,7 @@ class AuthController extends Controller
                 'is_buka' => true,
                 'jam_buka' => $validated['jam_buka'] ?? '07:00',
                 'jam_tutup' => $validated['jam_tutup'] ?? '22:00',
-                'hari_operasional' => 'Senin - Minggu',
+                'hari_operasional' => $validated['hari_operasional'] ?? 'Senin - Minggu',
                 'target_bulanan' => 20000000,
             ]);
         }

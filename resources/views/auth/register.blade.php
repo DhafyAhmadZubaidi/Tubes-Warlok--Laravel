@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Registrasi Akun — WarLok</title>
     @include('partials.theme-head')
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <style>
+        #registerMapPicker { height: 240px; width: 100%; border-radius: 14px; z-index: 10; }
+    </style>
 </head>
 <body class="bg-[#F5F5F5] text-[#2C3E50] min-h-screen flex flex-col justify-between p-4">
 
@@ -147,42 +151,68 @@
                 </div>
 
                 <!-- Field Khusus Merchant -->
-                <div id="merchantOnlyFields" class="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-[#fdecea]/50 border border-[#E74C3C]/20 hidden">
-                    <div>
-                        <label class="block font-bold mb-1.5 text-[#E74C3C]">Nama Toko Fisik</label>
-                        <input
-                            type="text"
-                            id="inputNamaToko"
-                            name="nama_toko"
-                            value="{{ old('nama_toko') }}"
-                            placeholder="Contoh: Warung Sembako Berkah"
-                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
-                        />
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1.5 text-[#E74C3C]">Jam Buka Awal</label>
-                        <input
-                            type="time"
-                            name="jam_buka"
-                            value="{{ old('jam_buka', '07:00') }}"
-                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
-                        />
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1.5 text-[#E74C3C]">Jam Tutup</label>
-                        <input
-                            type="time"
-                            name="jam_tutup"
-                            value="{{ old('jam_tutup', '22:00') }}"
-                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
-                        />
+                <div id="merchantOnlyFields" class="space-y-4 p-4 rounded-xl bg-[#fdecea]/50 border border-[#E74C3C]/20 hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block font-bold mb-1.5 text-[#E74C3C]">Nama Toko / Warung Fisik</label>
+                            <input
+                                type="text"
+                                id="inputNamaToko"
+                                name="nama_toko"
+                                value="{{ old('nama_toko') }}"
+                                placeholder="Contoh: Warung Sembako Berkah"
+                                class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1.5 text-[#E74C3C]">Jam Buka Awal</label>
+                            <input
+                                type="time"
+                                name="jam_buka"
+                                value="{{ old('jam_buka', '07:00') }}"
+                                class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1.5 text-[#E74C3C]">Jam Tutup</label>
+                            <input
+                                type="time"
+                                name="jam_tutup"
+                                value="{{ old('jam_tutup', '22:00') }}"
+                                class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none"
+                            />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block font-bold mb-1.5 text-[#E74C3C]">Hari Operasional Warung</label>
+                            <select
+                                name="hari_operasional"
+                                class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none font-semibold"
+                            >
+                                @foreach(\App\Models\Store::HARI_OPERASIONAL_OPTIONS as $hari)
+                                    <option value="{{ $hari }}" {{ old('hari_operasional', 'Senin - Minggu') === $hari ? 'selected' : '' }}>{{ $hari }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Alamat & Identitas -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label id="labelAlamat" class="block font-bold mb-1.5">Alamat Kos / Tempat Tinggal</label>
+                    <div class="md:col-span-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <label id="labelAlamat" for="inputAlamat" class="block font-bold">Alamat Kos / Tempat Tinggal</label>
+                            <div id="merchantAddressActions" class="hidden flex-wrap items-center gap-1.5">
+                                <button type="button" id="btnGeocodeAddress" class="px-3 py-1 rounded-lg bg-[#E74C3C] hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                                    </svg>
+                                    <span>Cari Alamat di Peta</span>
+                                </button>
+                                <button type="button" id="btnUseMyGps" class="px-3 py-1 rounded-lg border border-gray-300 bg-white hover:border-[#E74C3C] hover:text-[#E74C3C] text-[#2C3E50] text-[11px] font-bold cursor-pointer transition">
+                                    Pakai GPS Saya
+                                </button>
+                            </div>
+                        </div>
                         <input
                             type="text"
                             id="inputAlamat"
@@ -192,8 +222,46 @@
                             required
                             class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none"
                         />
+                        <div id="geocodeSuggestions" class="hidden mt-2 rounded-xl border border-gray-200 bg-white divide-y divide-gray-100 shadow-sm overflow-hidden"></div>
+                        <p id="geocodeStatusText" class="hidden mt-1.5 text-[11px] font-semibold"></p>
                     </div>
-                    <div>
+
+                    <!-- Pemetaan Lokasi Warung di Peta Leaflet (Khusus Merchant) -->
+                    <div id="merchantMapSection" class="md:col-span-2 hidden p-4 rounded-xl bg-slate-50 border border-gray-200 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="font-extrabold text-[#2C3E50] text-xs">Titik Lokasi Warung di Peta (Tampil di Showcase Konsumen)</p>
+                                <p class="text-[11px] text-gray-500">Klik <b>Cari Alamat di Peta</b> atau klik/geser pin merah agar posisi warung tepat sesuai alamat lengkap Anda.</p>
+                            </div>
+                            <span id="coordStatusBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                Otomatis dari alamat saat daftar
+                            </span>
+                        </div>
+
+                        <div id="registerMapPicker" class="border border-gray-300"></div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="regLatitude" class="block font-bold mb-1 text-[11px] text-gray-600">Latitude Peta</label>
+                                <input type="text" id="regLatitude" name="latitude" value="{{ old('latitude', '-6.9733000') }}" readonly
+                                       class="w-full p-2 bg-white border border-gray-300 rounded-lg font-mono text-[11px]" />
+                            </div>
+                            <div>
+                                <label for="regLongitude" class="block font-bold mb-1 text-[11px] text-gray-600">Longitude Peta</label>
+                                <input type="text" id="regLongitude" name="longitude" value="{{ old('longitude', '107.6305000') }}" readonly
+                                       class="w-full p-2 bg-white border border-gray-300 rounded-lg font-mono text-[11px]" />
+                            </div>
+                        </div>
+                        <input type="hidden" id="regCoordsConfirmed" name="coords_confirmed" value="{{ old('coords_confirmed', '0') }}" />
+                        <div id="reverseAddressOffer" class="hidden flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-gray-200 text-[11px]">
+                            <span id="reverseAddressText" class="text-gray-600 truncate flex-1"></span>
+                            <button type="button" id="btnApplyReverseAddress" class="px-2.5 py-1 rounded-lg bg-[#2C3E50] hover:bg-slate-700 text-white font-bold cursor-pointer shrink-0">
+                                Gunakan Alamat Pin Ini
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
                         <label id="labelIdentitas" class="block font-bold mb-1.5">Nomor Identitas (NIM / KTP)</label>
                         <input
                             type="text"
@@ -223,10 +291,193 @@
 
     <div></div>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
+        const GEOCODE_SEARCH_URL = @json(route('geocode.search'));
+        const GEOCODE_REVERSE_URL = @json(route('geocode.reverse'));
+
+        let regMap = null;
+        let regMarker = null;
+        let pendingReverseAddress = '';
+
+        function initRegisterMap() {
+            const mapEl = document.getElementById('registerMapPicker');
+            if (!mapEl || typeof L === 'undefined') return;
+
+            const latInput = document.getElementById('regLatitude');
+            const lngInput = document.getElementById('regLongitude');
+            const initLat = parseFloat(latInput.value) || -6.9733;
+            const initLng = parseFloat(lngInput.value) || 107.6305;
+
+            if (!regMap) {
+                regMap = L.map('registerMapPicker').setView([initLat, initLng], 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(regMap);
+
+                const pinIcon = L.divIcon({
+                    className: 'register-warung-pin',
+                    html: '<div style="width:28px;height:28px;border-radius:9999px;background:#E74C3C;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);"></div>',
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+
+                regMarker = L.marker([initLat, initLng], { draggable: true, icon: pinIcon }).addTo(regMap);
+
+                regMarker.on('dragend', function () {
+                    const pos = regMarker.getLatLng();
+                    setRegisterCoords(pos.lat, pos.lng, true, true);
+                });
+
+                regMap.on('click', function (e) {
+                    regMarker.setLatLng(e.latlng);
+                    setRegisterCoords(e.latlng.lat, e.latlng.lng, true, true);
+                });
+            }
+
+            setTimeout(() => regMap.invalidateSize(), 150);
+        }
+
+        function setGeocodeStatus(msg, tone) {
+            const el = document.getElementById('geocodeStatusText');
+            if (!el) return;
+            if (!msg) {
+                el.classList.add('hidden');
+                el.textContent = '';
+                return;
+            }
+            el.textContent = msg;
+            el.className = 'mt-1.5 text-[11px] font-semibold ' + (
+                tone === 'error' ? 'text-red-600' : (tone === 'success' ? 'text-emerald-600' : 'text-gray-500')
+            );
+        }
+
+        function updateCoordBadge(confirmed) {
+            const badge = document.getElementById('coordStatusBadge');
+            if (!badge) return;
+            if (confirmed) {
+                badge.textContent = 'Titik peta terkonfirmasi';
+                badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700';
+            } else {
+                badge.textContent = 'Otomatis dari alamat saat daftar';
+                badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+            }
+        }
+
+        function setRegisterCoords(lat, lng, confirmed, fetchReverse) {
+            const latFixed = Number(lat).toFixed(7);
+            const lngFixed = Number(lng).toFixed(7);
+            document.getElementById('regLatitude').value = latFixed;
+            document.getElementById('regLongitude').value = lngFixed;
+            document.getElementById('regCoordsConfirmed').value = confirmed ? '1' : '0';
+            updateCoordBadge(confirmed);
+
+            if (regMap && regMarker) {
+                regMarker.setLatLng([lat, lng]);
+                regMap.flyTo([lat, lng], 16, { duration: 0.45 });
+            }
+
+            if (fetchReverse) {
+                reverseGeocodePin(lat, lng);
+            }
+        }
+
+        async function reverseGeocodePin(lat, lng) {
+            const offerBox = document.getElementById('reverseAddressOffer');
+            const offerText = document.getElementById('reverseAddressText');
+            const alamatInput = document.getElementById('inputAlamat');
+            try {
+                const res = await fetch(GEOCODE_REVERSE_URL + '?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const payload = await res.json();
+                if (res.ok && payload.ok && payload.display_name) {
+                    pendingReverseAddress = payload.display_name;
+                    if (!alamatInput.value.trim()) {
+                        alamatInput.value = pendingReverseAddress;
+                        offerBox.classList.add('hidden');
+                        offerBox.classList.remove('flex');
+                        setGeocodeStatus('Alamat lengkap otomatis diisi dari titik pin peta.', 'success');
+                    } else {
+                        offerText.textContent = 'Alamat pin: ' + pendingReverseAddress;
+                        offerBox.classList.remove('hidden');
+                        offerBox.classList.add('flex');
+                    }
+                }
+            } catch (_) {
+                // Abaikan jika offline; koordinat pin tetap tersimpan.
+            }
+        }
+
+        async function searchAddressOnMap() {
+            const alamatInput = document.getElementById('inputAlamat');
+            const suggBox = document.getElementById('geocodeSuggestions');
+            const btn = document.getElementById('btnGeocodeAddress');
+            const q = alamatInput.value.trim();
+
+            if (q.length < 3) {
+                setGeocodeStatus('Masukkan alamat minimal 3 karakter untuk dicari di peta.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            setGeocodeStatus('Mencari lokasi alamat di peta...', 'info');
+            suggBox.classList.add('hidden');
+            suggBox.textContent = '';
+
+            try {
+                const res = await fetch(GEOCODE_SEARCH_URL + '?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const payload = await res.json();
+                const results = Array.isArray(payload.results) ? payload.results : [];
+
+                if (!res.ok || results.length === 0) {
+                    setGeocodeStatus('Alamat belum ditemukan otomatis. Coba tambahkan nama jalan/kecamatan atau klik langsung titik warung di peta.', 'error');
+                    return;
+                }
+
+                // Langsung arahkan pin ke hasil pertama yang paling cocok
+                const best = results[0];
+                setRegisterCoords(best.lat, best.lng, true, false);
+                document.getElementById('reverseAddressOffer').classList.add('hidden');
+                setGeocodeStatus('Lokasi ditemukan di peta: ' + best.display_name + '. Geser pin jika ingin menyesuaikan posisi warung.', 'success');
+
+                if (results.length > 1) {
+                    results.forEach(function (item) {
+                        const row = document.createElement('button');
+                        row.type = 'button';
+                        row.className = 'w-full text-left px-3 py-2 text-[11px] hover:bg-slate-50 text-[#2C3E50] cursor-pointer flex flex-col gap-0.5';
+                        const title = document.createElement('span');
+                        title.className = 'font-bold';
+                        title.textContent = item.display_name;
+                        const sub = document.createElement('span');
+                        sub.className = 'text-[10px] text-gray-400 font-mono';
+                        sub.textContent = item.lat.toFixed(6) + ', ' + item.lng.toFixed(6);
+                        row.appendChild(title);
+                        row.appendChild(sub);
+                        row.addEventListener('click', function () {
+                            setRegisterCoords(item.lat, item.lng, true, false);
+                            setGeocodeStatus('Titik lokasi dipilih: ' + item.display_name, 'success');
+                            suggBox.classList.add('hidden');
+                        });
+                        suggBox.appendChild(row);
+                    });
+                    suggBox.classList.remove('hidden');
+                }
+            } catch (_) {
+                setGeocodeStatus('Gagal menghubungi layanan peta. Silakan klik/geser pin langsung di peta.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
         function sesuaikanFormRole() {
             const role = document.getElementById('roleSelect').value;
             const merchantBox = document.getElementById('merchantOnlyFields');
+            const merchantMapSection = document.getElementById('merchantMapSection');
+            const merchantAddressActions = document.getElementById('merchantAddressActions');
             const inputNamaToko = document.getElementById('inputNamaToko');
             const labelNama = document.getElementById('labelNama');
             const labelAlamat = document.getElementById('labelAlamat');
@@ -236,14 +487,22 @@
 
             if (role === 'merchant') {
                 merchantBox.classList.remove('hidden');
+                merchantMapSection.classList.remove('hidden');
+                merchantAddressActions.classList.remove('hidden');
+                merchantAddressActions.classList.add('flex');
                 inputNamaToko.required = true;
                 labelNama.textContent = 'Nama Pengguna / Pemilik Toko';
-                labelAlamat.textContent = 'Alamat Lengkap Lokasi Toko';
-                inputAlamat.placeholder = 'Jl. Telekomunikasi No. 14, Bojongsoang';
+                labelAlamat.textContent = 'Alamat Lengkap Lokasi Warung (Akan Tampil di Peta)';
+                inputAlamat.placeholder = 'Contoh: Jl. Sukabirus No. 25, Citeureup, Dayeuhkolot, Bandung';
                 labelIdentitas.textContent = 'Nomor Berkas Legalitas (KTP / NIB / Surat Usaha)';
                 inputIdentitas.placeholder = 'Contoh: NIB-32041100482';
+                updateCoordBadge(document.getElementById('regCoordsConfirmed').value === '1');
+                initRegisterMap();
             } else {
                 merchantBox.classList.add('hidden');
+                merchantMapSection.classList.add('hidden');
+                merchantAddressActions.classList.add('hidden');
+                merchantAddressActions.classList.remove('flex');
                 inputNamaToko.required = false;
                 labelNama.textContent = 'Nama Lengkap Konsumen / Mahasiswa';
                 labelAlamat.textContent = 'Alamat Kos / Tempat Tinggal';
@@ -252,6 +511,35 @@
                 inputIdentitas.placeholder = 'Contoh: NIM-1301220045';
             }
         }
+
+        document.getElementById('btnGeocodeAddress').addEventListener('click', searchAddressOnMap);
+
+        document.getElementById('btnUseMyGps').addEventListener('click', function () {
+            if (!navigator.geolocation) {
+                setGeocodeStatus('Browser tidak mendukung GPS. Klik langsung lokasi warung di peta.', 'error');
+                return;
+            }
+            setGeocodeStatus('Mengambil titik GPS perangkat...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    setRegisterCoords(pos.coords.latitude, pos.coords.longitude, true, true);
+                    setGeocodeStatus('Titik GPS berhasil diambil dan ditandai di peta.', 'success');
+                },
+                function () {
+                    setGeocodeStatus('Izin GPS ditolak. Gunakan tombol Cari Alamat di Peta atau klik peta langsung.', 'error');
+                }
+            );
+        });
+
+        document.getElementById('btnApplyReverseAddress').addEventListener('click', function () {
+            if (pendingReverseAddress) {
+                document.getElementById('inputAlamat').value = pendingReverseAddress;
+                document.getElementById('reverseAddressOffer').classList.add('hidden');
+                document.getElementById('reverseAddressOffer').classList.remove('flex');
+                setGeocodeStatus('Alamat lengkap diperbarui dari titik pin peta.', 'success');
+            }
+        });
+
         sesuaikanFormRole();
     </script>
     @include('partials.ui-widgets')

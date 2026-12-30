@@ -363,6 +363,10 @@
                 const nameVal = form.querySelector('[name="name"]')?.value || '-';
                 const userVal = form.querySelector('[name="username"]')?.value || '-';
                 const tokoVal = form.querySelector('[name="nama_toko"]')?.value || '';
+                const alamatVal = form.querySelector('[name="alamat"]')?.value || '';
+                const latVal = form.querySelector('[name="latitude"]')?.value || '';
+                const lngVal = form.querySelector('[name="longitude"]')?.value || '';
+                const confirmedVal = form.querySelector('[name="coords_confirmed"]')?.value === '1';
                 summaryRows = [
                     { label: 'Peran Dipilih', value: roleVal, className: 'uppercase' },
                     { label: 'Nama Lengkap', value: nameVal },
@@ -370,6 +374,17 @@
                 ];
                 if (roleVal === 'merchant' && tokoVal) {
                     summaryRows.push({ label: 'Nama Toko Fisik', value: tokoVal });
+                }
+                if (alamatVal) {
+                    summaryRows.push({ label: roleVal === 'merchant' ? 'Alamat Lengkap Warung' : 'Alamat', value: alamatVal });
+                }
+                if (roleVal === 'merchant') {
+                    summaryRows.push({
+                        label: 'Titik Peta',
+                        value: confirmedVal && latVal && lngVal
+                            ? (latVal + ', ' + lngVal + ' (Terkonfirmasi)')
+                            : 'Akan dipetakan otomatis dari alamat lengkap'
+                    });
                 }
             } else if (form.dataset.verifySummary) {
                 summaryText = form.dataset.verifySummary;
