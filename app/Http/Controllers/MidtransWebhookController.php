@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\MidtransPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class MidtransWebhookController extends Controller
 {
@@ -14,11 +16,8 @@ class MidtransWebhookController extends Controller
         $statusCode = (string) $request->input('status_code', '');
         $grossAmount = (string) $request->input('gross_amount', '');
         $signatureKey = (string) $request->input('signature_key', '');
-        $transactionStatus = (string) $request->input('transaction_status', '');
-        $fraudStatus = $request->input('fraud_status');
-        $paymentType = $request->input('payment_type');
 
-        if ($orderId === '' || $transactionStatus === '') {
+        if ($orderId === '' || $statusCode === '' || $grossAmount === '' || $signatureKey === '') {
             return response()->json(['ok' => false, 'message' => 'Payload tidak lengkap.'], 400);
         }
 
@@ -26,12 +25,49 @@ class MidtransWebhookController extends Controller
             return response()->json(['ok' => false, 'message' => 'Invalid signature key.'], 403);
         }
 
+        // Fetch authoritative transaction state from Midtrans API instead of trusting unsigned body fields.
+        try {
+            $statusObj = $midtrans->fetchTransactionStatus($orderId);
+        } catch (Throwable $e) {
+            Log::warning('Midtrans webhook authoritative status lookup failed', [
+                'order_id' => $orderId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['ok' => false, 'message' => 'Gagal memverifikasi status transaksi ke Midtrans.'], 502);
+        }
+
+        $authOrderId = (string) ($statusObj->order_id ?? '');
+        if ($authOrderId !== '' && $authOrderId !== $orderId) {
+            return response()->json(['ok' => false, 'message' => 'Order ID tidak cocok.'], 422);
+        }
+
+        $transactionStatus = (string) ($statusObj->transaction_status ?? '');
+        if ($transactionStatus === '') {
+            return response()->json(['ok' => false, 'message' => 'Status transaksi tidak ditemukan.'], 422);
+        }
+
+        $fraudStatus = isset($statusObj->fraud_status) ? (string) $statusObj->fraud_status : null;
+        $paymentType = isset($statusObj->payment_type) ? (string) $statusObj->payment_type : null;
+        $authGrossAmount = isset($statusObj->gross_amount) ? (float) $statusObj->gross_amount : (float) $grossAmount;
+        $currency = isset($statusObj->currency) ? (string) $statusObj->currency : null;
+
         $result = $midtrans->applyTransactionStatus(
             $orderId,
             $transactionStatus,
-            is_string($fraudStatus) ? $fraudStatus : null,
-            is_string($paymentType) ? $paymentType : null
+            $fraudStatus,
+            $paymentType,
+            $authGrossAmount,
+            $currency
         );
+
+        if ($result['payment_status'] === 'amount_mismatch') {
+            return response()->json([
+                'ok' => false,
+                'payment_status' => $result['payment_status'],
+                'message' => $result['message'],
+            ], 422);
+        }
 
         return response()->json([
             'ok' => true,

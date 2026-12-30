@@ -1,11 +1,8 @@
 -- ============================================================================
 -- WarLok Laravel 12 Database Dump (phpMyAdmin / MySQL / MariaDB XAMPP)
 -- Database: warlok_tubes
--- Akun Admin    : username = admin          | password = WarlokPro123
--- Akun Konsumen : username = Dhafy          | password = 12345678
--- Akun Merchant : username = warungberkah   | password = 12345678 (Warung Berkah Bojongsoang - 12 Produk)
---                 username = kiosmajujaya   | password = 12345678 (Kios Maju Jaya - 12 Produk)
---                 username = sembakomandiri | password = 12345678 (Toko Sembako Mandiri - 12 Produk)
+-- Catatan Keamanan: Ganti seluruh password akun bawaan segera setelah instalasi
+-- melalui menu Profil & Ganti Password masing-masing peran (termasuk Admin).
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS `warlok_tubes`
@@ -16,6 +13,7 @@ USE `warlok_tubes`;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `product_votes`;
 DROP TABLE IF EXISTS `cart_items`;
 DROP TABLE IF EXISTS `reviews`;
 DROP TABLE IF EXISTS `reservations`;
@@ -141,7 +139,7 @@ CREATE TABLE `stores` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `stores_user_id_foreign` (`user_id`),
+  UNIQUE KEY `stores_user_id_unique` (`user_id`),
   CONSTRAINT `stores_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -181,6 +179,7 @@ CREATE TABLE `reservations` (
   `snap_token` varchar(255) DEFAULT NULL,
   `payment_type` varchar(50) DEFAULT NULL,
   `paid_at` timestamp NULL DEFAULT NULL,
+  `completed_at` timestamp NULL DEFAULT NULL,
   `status` enum('pending','ready','completed','rejected','cancelled') NOT NULL DEFAULT 'pending',
   `batas_ambil` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
@@ -208,10 +207,25 @@ CREATE TABLE `reviews` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `reviews_user_id_store_id_unique` (`user_id`,`store_id`),
   KEY `reviews_user_id_foreign` (`user_id`),
   KEY `reviews_store_id_foreign` (`store_id`),
   CONSTRAINT `reviews_store_id_foreign` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE,
   CONSTRAINT `reviews_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `product_votes` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) UNSIGNED NOT NULL,
+  `product_id` bigint(20) UNSIGNED NOT NULL,
+  `tipe` varchar(10) NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `product_votes_user_id_product_id_unique` (`user_id`,`product_id`),
+  KEY `product_votes_product_id_foreign` (`product_id`),
+  CONSTRAINT `product_votes_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `product_votes_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `cart_items` (
@@ -245,9 +259,10 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_11_000001_create_warlok_tables', 1),
 ('2026_12_16_000002_create_cart_items_table', 2),
 ('2026_12_17_000003_add_ui_ux_columns_to_warlok_tables', 3),
-('2026_12_27_000004_add_payment_columns_to_reservations_table', 4);
+('2026_12_27_000004_add_payment_columns_to_reservations_table', 4),
+('2026_12_30_000005_add_security_and_algorithm_improvements', 5);
 
--- SEED USERS (Admin: WarlokPro123 | Konsumen Dhafy & Merchant: 12345678)
+-- SEED USERS (Ganti password bawaan segera setelah instalasi)
 INSERT INTO `users` (`id`, `name`, `username`, `email`, `password`, `role`, `status_verifikasi`, `alamat`, `no_identitas`) VALUES
 (1, 'Administrator WarLok', 'admin', 'admin@warlok.id', '$2y$10$aum1AvGLdazTIbUT2i0xxeIKZ5guc9YYwwIfGb/W0INTAnTzcjW8q', 'admin', 'approved', 'Gedung Admin WarLok', 'ADM-001'),
 (2, 'Dhafy', 'Dhafy', 'dhafy@warlok.id', '$2y$10$PiJF28RhF8rp16xooIQineWB8/Ztd2fkGiKJChpiI/qftKtdUpa6W', 'konsumen', 'approved', 'Jl. Telekomunikasi Bojongsoang', 'NIM-1301220001'),
@@ -255,11 +270,11 @@ INSERT INTO `users` (`id`, `name`, `username`, `email`, `password`, `role`, `sta
 (4, 'Pemilik Kios Maju Jaya', 'kiosmajujaya', 'kiosmajujaya@warlok.id', '$2y$10$PiJF28RhF8rp16xooIQineWB8/Ztd2fkGiKJChpiI/qftKtdUpa6W', 'merchant', 'approved', 'Jl. Buahbatu No. 45', 'NIB-3204000002'),
 (5, 'Pemilik Toko Sembako Mandiri', 'sembakomandiri', 'sembakomandiri@warlok.id', '$2y$10$PiJF28RhF8rp16xooIQineWB8/Ztd2fkGiKJChpiI/qftKtdUpa6W', 'merchant', 'approved', 'Jl. Dayeuhkolot No. 12', 'NIB-3204000003');
 
--- SEED STORES (3 Warung Lokal Sekitar Kampus + Koordinat Leaflet + Jam Operasional)
+-- SEED STORES (3 Warung Lokal Sekitar Kampus + Koordinat Leaflet + Jarak Haversine Akurat + Jam Operasional)
 INSERT INTO `stores` (`id`, `user_id`, `nama_toko`, `alamat_koordinat`, `latitude`, `longitude`, `nomor_legalitas`, `jarak_meter`, `sudut_peta`, `is_buka`, `jam_buka`, `jam_tutup`, `hari_operasional`, `target_bulanan`) VALUES
-(1, 3, 'Warung Berkah Bojongsoang', 'Jl. Telekomunikasi No. 1 (-6.9740, 107.6308)', -6.9740000, 107.6308000, 'NIB-3204000001', 150, 35, 1, '06:30', '22:00', 'Senin - Minggu', 20000000),
-(2, 4, 'Kios Maju Jaya', 'Jl. Buahbatu No. 45 (-6.9712, 107.6338)', -6.9712000, 107.6338000, 'NIB-3204000002', 450, 145, 1, '07:00', '21:30', 'Senin - Sabtu', 18000000),
-(3, 5, 'Toko Sembako Mandiri', 'Jl. Dayeuhkolot No. 12 (-6.9776, 107.6272)', -6.9776000, 107.6272000, 'NIB-3204000003', 750, 260, 1, '07:30', '22:30', 'Senin - Minggu', 25000000);
+(1, 3, 'Warung Berkah Bojongsoang', 'Jl. Telekomunikasi No. 1 (-6.9740, 107.6308)', -6.9740000, 107.6308000, 'NIB-3204000001', 85, 35, 1, '06:30', '22:00', 'Senin - Minggu', 20000000),
+(2, 4, 'Kios Maju Jaya', 'Jl. Buahbatu No. 45 (-6.9712, 107.6338)', -6.9712000, 107.6338000, 'NIB-3204000002', 433, 145, 1, '07:00', '21:30', 'Senin - Sabtu', 18000000),
+(3, 5, 'Toko Sembako Mandiri', 'Jl. Dayeuhkolot No. 12 (-6.9776, 107.6272)', -6.9776000, 107.6272000, 'NIB-3204000003', 601, 260, 1, '07:30', '22:30', 'Senin - Minggu', 25000000);
 
 -- SEED PRODUCTS (36 Produk Bahan Pokok Warung Madura = 12 Barang per Warung + Gambar Lokal)
 INSERT INTO `products` (`id`, `store_id`, `sku`, `nama_produk`, `kategori`, `satuan`, `harga`, `stok`, `stok_minimum`, `gambar`, `is_aktif`, `vote_sesuai`, `vote_kosong`) VALUES
@@ -300,9 +315,9 @@ INSERT INTO `products` (`id`, `store_id`, `sku`, `nama_produk`, `kategori`, `sat
 (35, 3, 'TSM-011', 'Kecap Manis Botol 275ml', 'Bahan pokok', 'Botol', 15000, 16, 4, 'kecap-manis.jpg', 1, 12, 0),
 (36, 3, 'TSM-012', 'Air Mineral Galon Isi Ulang 19L', 'Minuman', 'Galon 19L', 19500, 4, 5, 'air-galon.jpg', 1, 15, 0);
 
-INSERT INTO `reservations` (`id`, `kode_reservasi`, `user_id`, `store_id`, `product_id`, `jumlah`, `total_harga`, `durasi_menit`, `metode_bayar`, `payment_status`, `status`) VALUES
-(1, 'WLK-8821', 2, 1, 1, 2, 7000, 30, 'Tunai / QRIS di Warung', 'unpaid', 'ready'),
-(2, 'WLK-8822', 2, 2, 4, 1, 28000, 30, 'Bayar Tunai di Tempat', 'paid', 'completed');
+INSERT INTO `reservations` (`id`, `kode_reservasi`, `user_id`, `store_id`, `product_id`, `jumlah`, `total_harga`, `durasi_menit`, `metode_bayar`, `payment_status`, `paid_at`, `completed_at`, `status`) VALUES
+(1, 'WLK-8821', 2, 1, 1, 2, 7000, 30, 'Tunai / QRIS di Warung', 'unpaid', NULL, NULL, 'ready'),
+(2, 'WLK-8822', 2, 2, 4, 1, 28000, 30, 'Bayar Tunai di Tempat', 'paid', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'completed');
 
 INSERT INTO `reviews` (`id`, `user_id`, `store_id`, `rating`, `status_akurasi`, `komentar`, `balasan_merchant`) VALUES
 (1, 2, 1, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Stok Indomie Goreng, Minyak Goreng, dan Beras Pandan Wangi di Warung Berkah Bojongsoang sangat lengkap dan akurat sesuai aplikasi.', 'Terima kasih atas ulasannya, ditunggu kunjungan berikutnya di Warung Berkah Bojongsoang.');

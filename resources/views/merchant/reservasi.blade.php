@@ -59,7 +59,13 @@
                             <span class="bg-gray-200 text-gray-600 font-bold px-2.5 py-0.5 rounded">Dibatalkan Konsumen</span>
                         @endif
 
-                        @if($res->isPaid() && $res->isOnlinePayment())
+                        @if($res->payment_status === 'paid_needs_refund')
+                            <span class="bg-orange-100 text-orange-800 border border-orange-200 font-bold px-2.5 py-0.5 rounded">Perlu Refund (Bayar Telat)</span>
+                        @elseif($res->payment_status === 'refunded')
+                            <span class="bg-slate-200 text-slate-700 font-bold px-2.5 py-0.5 rounded">Dana Dikembalikan (Refund)</span>
+                        @elseif($res->payment_status === 'disputed')
+                            <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Sengketa (Chargeback)</span>
+                        @elseif($res->isPaid() && $res->isOnlinePayment())
                             <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas Online</span>
                         @elseif($res->isPaid())
                             <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas di Warung</span>
@@ -90,6 +96,9 @@
                 <!-- Tombol Aksi Merchant sesuai reservasi.html -->
                 <div class="flex flex-wrap gap-2 shrink-0">
                     @if($res->status === 'pending')
+                        @php
+                            $cannotRejectPaidOnline = $res->isOnlinePayment() && $res->isPaid();
+                        @endphp
                         <form action="{{ route('merchant.reservasi.update', $res) }}" method="POST">
                             @csrf
                             @method('PATCH')
@@ -98,6 +107,7 @@
                                 Terima
                             </button>
                         </form>
+                        @if(! $cannotRejectPaidOnline)
                         <form action="{{ route('merchant.reservasi.update', $res) }}" method="POST"
                               data-verify-title="Verifikasi Penolakan Reservasi"
                               data-verify-message="Reservasi {{ $res->kode_reservasi }} milik {{ $res->user->name ?? 'Konsumen' }} akan ditolak dan stok dikembalikan ke toko."
@@ -109,9 +119,15 @@
                                 Tolak
                             </button>
                         </form>
+                        @else
+                        <span class="px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px]">
+                            Lunas Online (Tidak Dapat Ditolak)
+                        </span>
+                        @endif
                     @elseif($res->status === 'ready')
                         @php
                             $blockedByOnlinePayment = $res->isOnlinePayment() && ! $res->isPaid();
+                            $cannotRejectPaidOnline = $res->isOnlinePayment() && $res->isPaid();
                         @endphp
                         <form action="{{ route('merchant.reservasi.update', $res) }}" method="POST">
                             @csrf
@@ -127,6 +143,7 @@
                                 <span>{{ $blockedByOnlinePayment ? 'Menunggu Lunas Online' : 'Selesai Ambil' }}</span>
                             </button>
                         </form>
+                        @if(! $cannotRejectPaidOnline)
                         <form action="{{ route('merchant.reservasi.update', $res) }}" method="POST"
                               data-verify-title="Verifikasi Pembatalan Reservasi"
                               data-verify-message="Reservasi {{ $res->kode_reservasi }} milik {{ $res->user->name ?? 'Konsumen' }} akan dibatalkan/ditolak dan stok dikembalikan ke etalase warung."
@@ -138,6 +155,7 @@
                                 Batalkan
                             </button>
                         </form>
+                        @endif
                     @endif
                 </div>
             </div>

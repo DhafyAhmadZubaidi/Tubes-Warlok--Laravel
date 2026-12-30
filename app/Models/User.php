@@ -85,9 +85,17 @@ class User extends Authenticatable
         if (! $this->foto_profil) {
             return null;
         }
-        if (str_starts_with($this->foto_profil, 'http://') || str_starts_with($this->foto_profil, 'https://')) {
-            return $this->foto_profil;
+
+        $value = trim($this->foto_profil);
+
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+            return filter_var($value, FILTER_VALIDATE_URL) !== false ? $value : null;
         }
-        return asset($this->foto_profil);
+
+        if (str_starts_with($value, 'uploads/') && ! str_contains($value, '..') && preg_match('/^uploads\/[a-zA-Z0-9._\/-]+$/', $value)) {
+            return asset($value);
+        }
+
+        return null;
     }
 }

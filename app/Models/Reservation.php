@@ -21,6 +21,7 @@ class Reservation extends Model
         'snap_token',
         'payment_type',
         'paid_at',
+        'completed_at',
         'status',
         'batas_ambil',
     ];
@@ -30,6 +31,7 @@ class Reservation extends Model
         return [
             'batas_ambil' => 'datetime',
             'paid_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 

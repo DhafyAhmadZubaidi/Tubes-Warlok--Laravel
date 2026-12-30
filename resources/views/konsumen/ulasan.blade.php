@@ -27,6 +27,7 @@
                 <p class="text-xs text-gray-500">Apakah stok barang di warung sesuai dengan yang tertulis di aplikasi?</p>
 
                 @foreach($productsForVote as $prod)
+                    @php $myVote = $userVotes->get($prod->id); @endphp
                     <div class="p-3.5 bg-[#F5F5F5] rounded-xl flex flex-wrap justify-between items-center gap-3 text-xs">
                         <div>
                             <p class="font-bold text-[#2C3E50]">{{ $prod->nama_produk }} — {{ $prod->store->nama_toko ?? '-' }}</p>
@@ -43,20 +44,26 @@
                             <form action="{{ route('konsumen.ulasan.vote', $prod) }}" method="POST">
                                 @csrf
                                 <input type="hidden" name="tipe" value="sesuai">
-                                <button type="submit" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg cursor-pointer transition">
+                                <button type="submit" class="px-3 py-1.5 {{ $myVote === 'sesuai' ? 'bg-green-800 ring-2 ring-green-400' : 'bg-green-600 hover:bg-green-700' }} text-white font-bold rounded-lg cursor-pointer transition">
                                     Sesuai ({{ $prod->vote_sesuai }})
                                 </button>
                             </form>
                             <form action="{{ route('konsumen.ulasan.vote', $prod) }}" method="POST">
                                 @csrf
                                 <input type="hidden" name="tipe" value="kosong">
-                                <button type="submit" class="px-3 py-1.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-lg cursor-pointer transition">
+                                <button type="submit" class="px-3 py-1.5 {{ $myVote === 'kosong' ? 'bg-red-800 ring-2 ring-red-400' : 'bg-[#E74C3C] hover:bg-red-700' }} text-white font-bold rounded-lg cursor-pointer transition">
                                     Kosong ({{ $prod->vote_kosong }})
                                 </button>
                             </form>
                         </div>
                     </div>
                 @endforeach
+
+                @if($productsForVote->hasPages())
+                    <div class="pt-2">
+                        {{ $productsForVote->links() }}
+                    </div>
+                @endif
             </div>
 
             <!-- Daftar Ulasan Komunitas -->
@@ -99,14 +106,20 @@
         <!-- Kolom Kanan: Form Kirim Ulasan & Lapor Stok Tidak Akurat -->
         <div class="bg-white p-6 rounded-2xl border border-gray-200 h-fit">
             <h3 class="text-base font-extrabold text-[#2C3E50] mb-4">Form Ulasan & Pelaporan Stok Tidak Akurat</h3>
+            @if(empty($eligibleStoreIds))
+                <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                    Ulasan hanya dapat dikirim untuk warung tempat Anda telah menyelesaikan minimal 1 transaksi reservasi.
+                </div>
+            @endif
             <form action="{{ route('konsumen.ulasan.store') }}" method="POST" class="space-y-3.5 text-xs">
                 @csrf
                 <div>
                     <label class="block font-bold mb-1">Pilih Nama Toko / Warung</label>
                     <select name="store_id" required class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none">
                         @foreach($stores as $store)
+                            @php $isEligible = in_array($store->id, $eligibleStoreIds ?? [], true); @endphp
                             <option value="{{ $store->id }}" {{ $selectedStoreId == $store->id ? 'selected' : '' }}>
-                                {{ $store->nama_toko }} (Radius {{ $store->jarak_meter }}m)
+                                {{ $store->nama_toko }} (Radius {{ $store->jarak_meter }}m){{ $isEligible ? ' — Sudah Pernah Belanja' : '' }}
                             </option>
                         @endforeach
                     </select>

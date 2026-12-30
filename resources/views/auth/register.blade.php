@@ -128,7 +128,8 @@
                         <input
                             type="password"
                             name="password"
-                            placeholder="Minimal 6 karakter"
+                            minlength="8"
+                            placeholder="Minimal 8 karakter"
                             required
                             class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none"
                         />
