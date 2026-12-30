@@ -676,6 +676,195 @@ class KonsumenController extends Controller
         return back()->with('success', $result['message']);
     }
 
+    public function gantiMetodePembayaran(Request $request, Reservation $reservation, MidtransPaymentService $midtrans): RedirectResponse
+    {
+        if ($reservation->user_id !== Auth::id()) {
+            abort(403, 'Anda tidak berhak mengubah metode pembayaran reservasi ini.');
+        }
+
+        $validated = $request->validate([
+            'target' => ['required', Rule::in(['online', 'warung'])],
+        ]);
+
+        if (! in_array($reservation->status, ['pending', 'ready'], true) || $reservation->payment_status !== 'pending_payment') {
+            return back()->withErrors([
+                'reservasi' => 'Metode pembayaran hanya dapat diganti untuk reservasi online yang masih menunggu pembayaran.',
+            ]);
+        }
+
+        $oldOrderId = (string) ($reservation->midtrans_order_id ?? '');
+
+        // Cek dulu apakah transaksi lama di Midtrans sebenarnya sudah dibayar agar tidak double-charge.
+        if ($oldOrderId !== '') {
+            try {
+                $statusObj = $midtrans->fetchTransactionStatus($oldOrderId);
+                $txStatus = (string) ($statusObj->transaction_status ?? '');
+                $fraudStatus = isset($statusObj->fraud_status) ? (string) $statusObj->fraud_status : null;
+                $isAlreadyPaid = $txStatus === 'settlement'
+                    || ($txStatus === 'capture' && ($fraudStatus === null || $fraudStatus === 'accept'));
+
+                if ($isAlreadyPaid) {
+                    $paidResult = $midtrans->applyTransactionStatus(
+                        $oldOrderId,
+                        $txStatus,
+                        $fraudStatus,
+                        isset($statusObj->payment_type) ? (string) $statusObj->payment_type : null,
+                        isset($statusObj->gross_amount) ? (float) $statusObj->gross_amount : null,
+                        isset($statusObj->currency) ? (string) $statusObj->currency : null
+                    );
+
+                    return back()->with('success', $paidResult['message']);
+                }
+            } catch (Throwable $e) {
+                // Transaksi belum terbuat di Midtrans (popup ditutup sebelum memilih metode) — aman dilanjutkan.
+            }
+        }
+
+        // Ambil seluruh item yang berbagi midtrans_order_id lama (atau 1 item ini saja).
+        $siblings = $oldOrderId !== ''
+            ? Reservation::with('product')
+                ->where('midtrans_order_id', $oldOrderId)
+                ->where('user_id', Auth::id())
+                ->whereIn('status', ['pending', 'ready'])
+                ->where('payment_status', 'pending_payment')
+                ->orderBy('id')
+                ->get()
+            : collect([$reservation->load('product')]);
+
+        if ($siblings->isEmpty()) {
+            return back()->withErrors([
+                'reservasi' => 'Tidak ada item reservasi yang memenuhi syarat untuk ganti metode pembayaran.',
+            ]);
+        }
+
+        $target = $validated['target'];
+
+        // Opsi 1: Ubah dari Bayar Online -> Bayar di Warung (Tunai / QRIS Kasir)
+        if ($target === 'warung') {
+            if ($oldOrderId !== '') {
+                $midtrans->cancelOrExpireTransaction($oldOrderId);
+            }
+
+            $updatedCount = DB::transaction(function () use ($siblings): int {
+                $locked = Reservation::whereIn('id', $siblings->pluck('id'))
+                    ->where('user_id', Auth::id())
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $count = 0;
+                foreach ($locked as $item) {
+                    if (in_array($item->status, ['pending', 'ready'], true) && $item->payment_status === 'pending_payment') {
+                        $item->update([
+                            'metode_bayar' => 'Tunai / QRIS di Warung',
+                            'payment_status' => 'unpaid',
+                            'midtrans_order_id' => null,
+                            'snap_token' => null,
+                            'payment_type' => null,
+                        ]);
+                        $count++;
+                    }
+                }
+
+                return $count;
+            });
+
+            if ($updatedCount === 0) {
+                return back()->withErrors([
+                    'reservasi' => 'Status reservasi sudah berubah dan tidak dapat dialihkan ke Bayar di Warung.',
+                ]);
+            }
+
+            return back()->with('success', "Metode pembayaran berhasil diubah ke Bayar di Warung ({$updatedCount} item). Stok Anda tetap aman terkunci.");
+        }
+
+        // Opsi 2: Terbitkan order_id & snap_token baru supaya user bisa memilih channel lain (QRIS / VA / E-Wallet).
+        $user = Auth::user();
+        $grossAmount = (int) $siblings->sum('total_harga');
+        $itemDetails = $siblings->map(function (Reservation $item): array {
+            $name = $item->product->nama_produk ?? ('Produk #' . $item->product_id);
+
+            return [
+                'id' => 'PRD-' . $item->product_id,
+                'price' => (int) ($item->jumlah > 0 ? round($item->total_harga / $item->jumlah) : $item->total_harga),
+                'quantity' => (int) $item->jumlah,
+                'name' => Str::limit($name, 45, '...'),
+            ];
+        })->values()->all();
+
+        $earliestBatas = $siblings->pluck('batas_ambil')->filter()->sort()->first();
+        $remainingMinutes = $earliestBatas
+            ? max(5, (int) now()->diffInMinutes($earliestBatas, false))
+            : max(15, (int) ($siblings->first()->durasi_menit ?? 30));
+
+        $newOrderId = 'WLK-PAY-' . now()->format('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(4)));
+
+        try {
+            $newSnapToken = $midtrans->createSnapToken(
+                $newOrderId,
+                $grossAmount,
+                $itemDetails,
+                [
+                    'first_name' => $user->name,
+                    'email' => $user->email,
+                ],
+                $remainingMinutes
+            );
+        } catch (Throwable $e) {
+            Log::error('Failed to regenerate Midtrans Snap token for payment method switch', [
+                'user_id' => $user->id,
+                'old_order_id' => $oldOrderId,
+                'error' => $e->getMessage(),
+            ]);
+            $detail = config('app.debug') ? ' (' . $e->getMessage() . ')' : '';
+
+            return back()->withErrors([
+                'reservasi' => 'Gagal membuka ulang pilihan pembayaran Midtrans. Pembayaran lama masih tersimpan.' . $detail,
+            ]);
+        }
+
+        // Batalkan order lama di Midtrans (best-effort) setelah token baru sukses dibuat.
+        if ($oldOrderId !== '') {
+            $midtrans->cancelOrExpireTransaction($oldOrderId);
+        }
+
+        $updatedCount = DB::transaction(function () use ($siblings, $newOrderId, $newSnapToken): int {
+            $locked = Reservation::whereIn('id', $siblings->pluck('id'))
+                ->where('user_id', Auth::id())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $count = 0;
+            foreach ($locked as $item) {
+                if (in_array($item->status, ['pending', 'ready'], true) && $item->payment_status === 'pending_payment') {
+                    $item->update([
+                        'midtrans_order_id' => $newOrderId,
+                        'snap_token' => $newSnapToken,
+                        'payment_type' => null,
+                    ]);
+                    $count++;
+                }
+            }
+
+            return $count;
+        });
+
+        if ($updatedCount === 0) {
+            $midtrans->cancelOrExpireTransaction($newOrderId);
+
+            return back()->withErrors([
+                'reservasi' => 'Status reservasi sudah berubah. Silakan muat ulang halaman.',
+            ]);
+        }
+
+        return redirect()
+            ->route('konsumen.reservasi')
+            ->with('snap_token', $newSnapToken)
+            ->with('snap_order_id', $newOrderId)
+            ->with('success', 'Silakan pilih metode pembayaran baru melalui popup Midtrans Snap.');
+    }
+
     public function reservasi(Request $request): View
     {
         app(ReservationExpirationService::class)->expireOverdue(userId: Auth::id());
