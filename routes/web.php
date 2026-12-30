@@ -2,19 +2,34 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\GeocodeController;
 use App\Http\Controllers\KonsumenController;
 use App\Http\Controllers\MerchantController;
+use App\Http\Controllers\MidtransWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'home'])->name('home');
+Route::get('/geocode/search', [GeocodeController::class, 'search'])
+    ->middleware('throttle:30,1')
+    ->name('geocode.search');
+Route::get('/geocode/reverse', [GeocodeController::class, 'reverse'])
+    ->middleware('throttle:30,1')
+    ->name('geocode.reverse');
+Route::post('/midtrans/webhook', [MidtransWebhookController::class, 'handle'])
+    ->middleware('throttle:60,1')
+    ->name('midtrans.webhook');
 
 // ================= AUTENTIKASI (LOGIN, REGISTER, LOGOUT) =================
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:5,1')
+        ->name('login.submit');
 
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:5,1')
+        ->name('register.submit');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -32,6 +47,8 @@ Route::prefix('admin')
         Route::patch('/users/{user}/role', [AdminController::class, 'updateRole'])->name('users.role');
         Route::patch('/verifikasi/{user}/approve', [AdminController::class, 'approve'])->name('verifikasi.approve');
         Route::patch('/verifikasi/{user}/reject', [AdminController::class, 'reject'])->name('verifikasi.reject');
+        Route::get('/profil', [AdminController::class, 'profil'])->name('profil');
+        Route::put('/profil', [AdminController::class, 'updateProfil'])->name('profil.update');
     });
 
 // ================= ROUTE KHUSUS KONSUMEN =================
@@ -45,19 +62,35 @@ Route::prefix('konsumen')
 
         // Keranjang & Checkout Reservasi / Pembelian Barang Warung
         Route::get('/reservasi', [KonsumenController::class, 'reservasi'])->name('reservasi');
-        Route::post('/reservasi/keranjang', [KonsumenController::class, 'tambahKeranjang'])->name('keranjang.tambah');
-        Route::patch('/reservasi/keranjang/{cartItem}', [KonsumenController::class, 'updateKeranjang'])->name('keranjang.update');
-        Route::delete('/reservasi/keranjang/{cartItem}', [KonsumenController::class, 'hapusKeranjang'])->name('keranjang.hapus');
-        Route::post('/reservasi/checkout', [KonsumenController::class, 'checkoutKeranjang'])->name('keranjang.checkout');
+        Route::post('/reservasi/keranjang', [KonsumenController::class, 'tambahKeranjang'])
+            ->middleware('throttle:30,1')
+            ->name('keranjang.tambah');
+        Route::patch('/reservasi/keranjang/{cartItem}', [KonsumenController::class, 'updateKeranjang'])
+            ->middleware('throttle:30,1')
+            ->name('keranjang.update');
+        Route::delete('/reservasi/keranjang/{cartItem}', [KonsumenController::class, 'hapusKeranjang'])
+            ->name('keranjang.hapus');
+        Route::post('/reservasi/checkout', [KonsumenController::class, 'checkoutKeranjang'])
+            ->middleware('throttle:15,1')
+            ->name('keranjang.checkout');
 
         // Aksi Tiket Reservasi Aktif
-        Route::post('/reservasi', [KonsumenController::class, 'storeReservasi'])->name('reservasi.store');
+        Route::post('/reservasi', [KonsumenController::class, 'storeReservasi'])
+            ->middleware('throttle:30,1')
+            ->name('reservasi.store');
+        Route::post('/reservasi/midtrans/verify', [KonsumenController::class, 'verifyMidtransPayment'])
+            ->middleware('throttle:20,1')
+            ->name('reservasi.midtrans.verify');
         Route::patch('/reservasi/{reservation}/selesai', [KonsumenController::class, 'selesaiReservasi'])->name('reservasi.selesai');
         Route::patch('/reservasi/{reservation}/batal', [KonsumenController::class, 'batalReservasi'])->name('reservasi.batal');
 
         Route::get('/ulasan', [KonsumenController::class, 'ulasan'])->name('ulasan');
-        Route::post('/ulasan', [KonsumenController::class, 'storeUlasan'])->name('ulasan.store');
-        Route::post('/ulasan/produk/{product}/vote', [KonsumenController::class, 'voteProduk'])->name('ulasan.vote');
+        Route::post('/ulasan', [KonsumenController::class, 'storeUlasan'])
+            ->middleware('throttle:15,1')
+            ->name('ulasan.store');
+        Route::post('/ulasan/produk/{product}/vote', [KonsumenController::class, 'voteProduk'])
+            ->middleware('throttle:30,1')
+            ->name('ulasan.vote');
 
         // Profil, Identitas & Pengaturan Role Konsumen (Diakses dari Pojok Kanan Atas)
         Route::get('/profil', [KonsumenController::class, 'profil'])->name('profil');

@@ -3,10 +3,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>
     (function () {
-        var fontMap = { sm: '14px', md: '16px', lg: '18px', xl: '20px' };
-        var savedFont = localStorage.getItem('warlok_fontsize') || 'md';
-        document.documentElement.style.fontSize = fontMap[savedFont] || '16px';
-        document.documentElement.setAttribute('data-fontsize', savedFont);
+        localStorage.removeItem('warlok_fontsize');
+        var savedPx = parseFloat(localStorage.getItem('warlok_font_px') || '16');
+        if (isNaN(savedPx)) savedPx = 16;
+        savedPx = Math.min(24, Math.max(12, Math.round(savedPx)));
+        document.documentElement.style.fontSize = savedPx + 'px';
 
         var savedTheme = localStorage.getItem('warlok_theme') || 'light';
         if (savedTheme === 'dark') {
@@ -23,15 +24,22 @@
 <style>
     html {
         background-color: #F5F5F5;
+        transition: font-size 0.12s ease-out;
     }
     html.dark {
         background-color: #0F172A;
     }
+
+    .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+
     body {
         font-family: 'Plus Jakarta Sans', sans-serif;
         background-color: #F5F5F5;
         color: #2C3E50;
         -webkit-font-smoothing: antialiased;
+        overflow-wrap: break-word;
     }
 
     /* Pastikan teks mikro juga ikut membesar/mengecil proporsional dengan root font-size */
@@ -53,11 +61,6 @@
             #E2E8F0 6px,
             #E2E8F0 12px
         );
-    }
-
-    .font-btn-active {
-        background-color: #E74C3C !important;
-        color: #FFFFFF !important;
     }
 
     /* ================= DARK MODE GLOBAL THEME ================= */

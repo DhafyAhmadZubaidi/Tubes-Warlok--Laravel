@@ -7,14 +7,22 @@ use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\ReservationExpirationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AdminController extends Controller
 {
     public function dashboard(): View
     {
+        app(ReservationExpirationService::class)->expireOverdue();
+
         $stats = [
             'total_user' => User::whereIn('role', ['merchant', 'konsumen'])->count(),
             'approved_merchant' => User::where('role', 'merchant')->where('status_verifikasi', 'approved')->count(),
@@ -38,6 +46,7 @@ class AdminController extends Controller
             ->get();
 
         $tokoTerdaftar = Store::with('user')
+            ->whereHas('user', fn ($q) => $q->where('role', 'merchant')->where('status_verifikasi', 'approved'))
             ->latest()
             ->take(5)
             ->get();
@@ -75,7 +84,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Poin 7: Admin dapat mengubah User Role (Konsumen <-> Merchant) untuk akun yang sudah terdaftar.
+     * Admin dapat mengubah User Role (Konsumen <-> Merchant) tanpa mengubah status deaktivasi akun.
      */
     public function updateRole(Request $request, User $user): RedirectResponse
     {
@@ -88,9 +97,9 @@ class AdminController extends Controller
             'nama_toko' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Preserve existing status_verifikasi so rejected accounts are never implicitly reactivated.
         $user->update([
             'role' => $validated['role'],
-            'status_verifikasi' => 'approved',
         ]);
 
         if ($validated['role'] === 'merchant') {
@@ -102,15 +111,17 @@ class AdminController extends Controller
                     'latitude' => -6.9735,
                     'longitude' => 107.6308,
                     'nomor_legalitas' => $user->no_identitas ?: 'NIB-AUTO',
-                    'jarak_meter' => 250,
                     'sudut_peta' => 45,
-                    'is_buka' => true,
+                    'is_buka' => $user->isApproved(),
                     'jam_buka' => '07:00',
                     'jam_tutup' => '22:00',
                     'hari_operasional' => 'Senin - Minggu',
                     'target_bulanan' => 20000000,
                 ]
             );
+        } else {
+            // Close residual store when demoting merchant -> konsumen.
+            $user->store()?->update(['is_buka' => false]);
         }
 
         return back()->with('success', "Peran akun {$user->name} berhasil diperbarui menjadi " . strtoupper($validated['role']) . ".");
@@ -136,11 +147,67 @@ class AdminController extends Controller
             return back();
         }
 
-        $user->update([
-            'status_verifikasi' => 'rejected',
-            'catatan_verifikasi' => $request->input('catatan', 'Dinonaktifkan sementara oleh Administrator.'),
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $user->update([
+            'status_verifikasi' => 'rejected',
+            'catatan_verifikasi' => $validated['catatan'] ?? 'Dinonaktifkan sementara oleh Administrator.',
+        ]);
+
+        $user->store()?->update(['is_buka' => false]);
+
         return back()->with('success', "Akun {$user->name} telah dinonaktifkan.");
+    }
+
+    public function profil(): View
+    {
+        $user = Auth::user();
+
+        return view('admin.profil', compact('user'));
+    }
+
+    public function updateProfil(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        $emailChanged = strtolower(trim((string) $request->input('email', ''))) !== strtolower((string) $user->email);
+        $passwordChanged = filled($request->input('password_baru'));
+
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'password_baru' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ];
+
+        if ($emailChanged || $passwordChanged) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validate($rules);
+
+        $updateData = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ];
+
+        if ($passwordChanged) {
+            $updateData['password'] = Hash::make($validated['password_baru']);
+        }
+
+        $user->update($updateData);
+
+        if ($passwordChanged) {
+            Auth::logoutOtherDevices($validated['password_baru']);
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+            $request->session()->regenerate();
+        }
+
+        return back()->with('success', 'Profil dan keamanan akun Administrator berhasil diperbarui.');
     }
 }

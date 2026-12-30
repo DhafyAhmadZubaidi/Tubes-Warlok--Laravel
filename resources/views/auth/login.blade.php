@@ -8,7 +8,7 @@
 </head>
 <body class="bg-[#F5F5F5] text-[#2C3E50] min-h-screen flex flex-col justify-between p-4">
 
-    <!-- Top Bar: Waktu Live, Ukuran Font & Dark Mode -->
+    <!-- Top Bar: Waktu Live & Dark Mode -->
     <div class="w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 py-2">
         <div class="px-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold inline-flex items-center gap-2 shadow-sm">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 text-[#E74C3C]">
@@ -20,12 +20,6 @@
         </div>
 
         <div class="flex items-center gap-2">
-            <div class="inline-flex items-center bg-white border border-gray-200 rounded-xl p-0.5 text-[11px] font-extrabold shadow-sm">
-                <button type="button" data-set-font="sm" onclick="setWarlokFontSize('sm')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A-</button>
-                <button type="button" data-set-font="md" onclick="setWarlokFontSize('md')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A</button>
-                <button type="button" data-set-font="lg" onclick="setWarlokFontSize('lg')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A+</button>
-                <button type="button" data-set-font="xl" onclick="setWarlokFontSize('xl')" class="px-2 py-1 rounded-lg text-[#2C3E50] cursor-pointer">A++</button>
-            </div>
             <button type="button" data-theme-toggle onclick="toggleWarlokDarkMode(event, this)" class="p-2 rounded-xl bg-white border border-gray-200 text-[#2C3E50] hover:border-[#E74C3C] cursor-pointer shadow-sm" title="Tema Terang / Gelap">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 icon-theme-moon">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
@@ -120,14 +114,6 @@
                     Daftar Akun Baru
                 </a>
             </div>
-        </div>
-
-        <!-- Info Akun Login -->
-        <div class="bg-[#2C3E50] text-white p-4 rounded-2xl text-[11px] space-y-1.5 shadow-sm">
-            <p class="font-bold text-[#ff8a7e] uppercase tracking-wider">Daftar Akun Login:</p>
-            <p>Admin: username <code class="bg-white/15 px-1.5 py-0.5 rounded">admin</code> | password <code class="bg-white/15 px-1.5 py-0.5 rounded">WarlokPro123</code></p>
-            <p>Konsumen: username <code class="bg-white/15 px-1.5 py-0.5 rounded">Dhafy</code> | password <code class="bg-white/15 px-1.5 py-0.5 rounded">12345678</code></p>
-            <p>Merchant: <code class="bg-white/15 px-1.5 py-0.5 rounded">warungberkah</code> / <code class="bg-white/15 px-1.5 py-0.5 rounded">kiosmajujaya</code> / <code class="bg-white/15 px-1.5 py-0.5 rounded">sembakomandiri</code> | password <code class="bg-white/15 px-1.5 py-0.5 rounded">12345678</code></p>
         </div>
     </div>
 

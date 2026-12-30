@@ -16,6 +16,12 @@ class Reservation extends Model
         'total_harga',
         'durasi_menit',
         'metode_bayar',
+        'payment_status',
+        'midtrans_order_id',
+        'snap_token',
+        'payment_type',
+        'paid_at',
+        'completed_at',
         'status',
         'batas_ambil',
     ];
@@ -24,7 +30,20 @@ class Reservation extends Model
     {
         return [
             'batas_ambil' => 'datetime',
+            'paid_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
+    }
+
+    public function isOnlinePayment(): bool
+    {
+        return $this->metode_bayar === 'Bayar Online (Midtrans Snap)'
+            || ! empty($this->midtrans_order_id);
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->payment_status === 'paid';
     }
 
     public function user(): BelongsTo

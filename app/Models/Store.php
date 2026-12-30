@@ -5,9 +5,21 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Store extends Model
 {
+    public const CAMPUS_LAT = -6.9733;
+
+    public const CAMPUS_LNG = 107.6305;
+
+    public const HARI_OPERASIONAL_OPTIONS = [
+        'Senin - Minggu',
+        'Senin - Sabtu',
+        'Senin - Jumat',
+        'Setiap Hari (24 Jam)',
+    ];
+
     protected $fillable = [
         'user_id',
         'nama_toko',
@@ -33,6 +45,32 @@ class Store extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Always derive jarak_meter from coordinates so every create/update path stays consistent.
+        static::saving(function (Store $store): void {
+            if ($store->latitude !== null && $store->longitude !== null) {
+                $store->jarak_meter = self::calculateDistanceMeters(
+                    (float) $store->latitude,
+                    (float) $store->longitude
+                );
+            }
+        });
+    }
+
+    public static function calculateDistanceMeters(float $lat, float $lng): int
+    {
+        $earthRadius = 6371000;
+        $dLat = deg2rad($lat - self::CAMPUS_LAT);
+        $dLng = deg2rad($lng - self::CAMPUS_LNG);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad(self::CAMPUS_LAT)) * cos(deg2rad($lat))
+            * sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return max(20, (int) round($earthRadius * $c));
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -53,37 +91,73 @@ class Store extends Model
         return $this->hasMany(Review::class);
     }
 
-    public function averageRating(): float
+    public function averageRating(): ?float
     {
         $avg = $this->reviews()->avg('rating');
-        return $avg ? round((float) $avg, 1) : 4.5;
+
+        return $avg !== null ? round((float) $avg, 1) : null;
     }
 
     public function jamKerjaLabel(): string
     {
+        if (str_contains(strtolower((string) $this->hari_operasional), '24 jam')) {
+            return '24 Jam';
+        }
+
         $buka = $this->jam_buka ?: '07:00';
         $tutup = $this->jam_tutup ?: '22:00';
+
         return "{$buka} - {$tutup} WIB";
     }
 
     /**
-     * Cek apakah warung sedang beroperasi berdasarkan status toko & jam kerja WIB saat ini.
+     * Cek apakah warung sedang beroperasi berdasarkan status toko, hari operasional, & jam kerja WIB.
      */
-    public function isOperatingNow(): bool
+    public function isOperatingNow(?Carbon $now = null): bool
     {
         if (! $this->is_buka) {
             return false;
         }
 
-        $buka = $this->jam_buka ?: '00:00';
-        $tutup = $this->jam_tutup ?: '23:59';
-        $nowTime = now()->format('H:i');
+        $now = $now ? $now->copy() : now();
+        $hari = strtolower(trim((string) ($this->hari_operasional ?: 'Senin - Minggu')));
 
-        if ($buka <= $tutup) {
-            return $nowTime >= $buka && $nowTime <= $tutup;
+        if (str_contains($hari, '24 jam')) {
+            return true;
+        }
+
+        $dayOfWeek = $now->dayOfWeekIso; // 1 = Senin .. 7 = Minggu
+        if (str_contains($hari, 'senin - jumat') && $dayOfWeek > 5) {
+            return false;
+        }
+        if (str_contains($hari, 'senin - sabtu') && $dayOfWeek > 6) {
+            return false;
+        }
+
+        $bukaMinutes = self::parseTimeToMinutes($this->jam_buka ?: '00:00', 0);
+        $tutupMinutes = self::parseTimeToMinutes($this->jam_tutup ?: '23:59', 23 * 60 + 59);
+        $nowMinutes = ($now->hour * 60) + $now->minute;
+
+        if ($bukaMinutes <= $tutupMinutes) {
+            return $nowMinutes >= $bukaMinutes && $nowMinutes <= $tutupMinutes;
         }
 
         // Mendukung warung buka lintas tengah malam (misal 18:00 - 02:00)
-        return $nowTime >= $buka || $nowTime <= $tutup;
+        return $nowMinutes >= $bukaMinutes || $nowMinutes <= $tutupMinutes;
+    }
+
+    private static function parseTimeToMinutes(?string $time, int $fallback): int
+    {
+        if ($time === null || ! preg_match('/^(\d{1,2}):(\d{2})$/', trim($time), $m)) {
+            return $fallback;
+        }
+
+        $h = (int) $m[1];
+        $min = (int) $m[2];
+        if ($h > 23 || $min > 59) {
+            return $fallback;
+        }
+
+        return ($h * 60) + $min;
     }
 }

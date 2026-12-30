@@ -404,7 +404,7 @@
                     e.preventDefault();
                     return;
                 }
-                if (form.dataset.wlNoMorph === '1') return;
+                if (form.dataset.wlNoMorph === '1' || form.hasAttribute('data-ajax-cart')) return;
 
                 const submitBtn = e.submitter || form.querySelector('button[type="submit"]:not(:disabled)');
                 if (!submitBtn) return;
