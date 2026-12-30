@@ -343,6 +343,26 @@
                                     class="px-3.5 py-2 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-lg cursor-pointer transition shadow-sm">
                                 Bayar Sekarang
                             </button>
+                            <form action="{{ route('konsumen.reservasi.ganti_pembayaran', $res) }}" method="POST"
+                                  data-verify-title="Ganti Metode Pembayaran Online"
+                                  data-verify-message="Transaksi Midtrans sebelumnya ({{ $res->midtrans_order_id }}) akan dibatalkan dan diganti dengan pilihan metode pembayaran baru (QRIS / Virtual Account / E-Wallet). Stok Anda tetap terkunci."
+                                  data-verify-button="Ya, Ganti Metode Bayar">
+                                @csrf
+                                <input type="hidden" name="target" value="online">
+                                <button type="submit" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg cursor-pointer transition">
+                                    Ganti Metode
+                                </button>
+                            </form>
+                            <form action="{{ route('konsumen.reservasi.ganti_pembayaran', $res) }}" method="POST"
+                                  data-verify-title="Ubah ke Bayar di Warung"
+                                  data-verify-message="Transaksi online ({{ $res->midtrans_order_id }}) akan dibatalkan dan pesanan {{ $res->kode_reservasi }} dialihkan menjadi Bayar di Warung (Tunai / QRIS Kasir). Stok Anda tetap terkunci."
+                                  data-verify-button="Ya, Bayar di Warung">
+                                @csrf
+                                <input type="hidden" name="target" value="warung">
+                                <button type="submit" class="px-3.5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-bold rounded-lg cursor-pointer transition">
+                                    Bayar di Warung
+                                </button>
+                            </form>
                             <button type="button"
                                     data-snap-verify="{{ $res->midtrans_order_id }}"
                                     class="px-3.5 py-2 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-lg cursor-pointer transition">

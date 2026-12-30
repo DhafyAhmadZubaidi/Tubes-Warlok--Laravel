@@ -81,6 +81,9 @@ Route::prefix('konsumen')
         Route::post('/reservasi/midtrans/verify', [KonsumenController::class, 'verifyMidtransPayment'])
             ->middleware('throttle:20,1')
             ->name('reservasi.midtrans.verify');
+        Route::post('/reservasi/{reservation}/ganti-pembayaran', [KonsumenController::class, 'gantiMetodePembayaran'])
+            ->middleware('throttle:15,1')
+            ->name('reservasi.ganti_pembayaran');
         Route::patch('/reservasi/{reservation}/selesai', [KonsumenController::class, 'selesaiReservasi'])->name('reservasi.selesai');
         Route::patch('/reservasi/{reservation}/batal', [KonsumenController::class, 'batalReservasi'])->name('reservasi.batal');
 
