@@ -538,15 +538,11 @@ class MerchantController extends Controller
             ->latest()
             ->get();
 
-        $products = Product::where('store_id', $store->id)
-            ->orderByDesc('vote_kosong')
-            ->get();
-
-        $avgRating = (float) ($store->averageRating($reviews) ?? 0.0);
+        $avgRating = $store->averageRating($reviews);
         $statusPositif = KonsumenController::STATUS_POSITIF_OPTIONS;
         $laporanTidakAkurat = $reviews->filter(fn ($r) => ! in_array($r->status_akurasi, $statusPositif, true))->count();
 
-        return view('merchant.ulasan', compact('store', 'reviews', 'products', 'avgRating', 'laporanTidakAkurat'));
+        return view('merchant.ulasan', compact('store', 'reviews', 'avgRating', 'laporanTidakAkurat'));
     }
 
     public function balasUlasan(Request $request, Review $review): RedirectResponse
