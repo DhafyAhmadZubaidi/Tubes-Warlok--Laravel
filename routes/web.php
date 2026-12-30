@@ -60,7 +60,6 @@ Route::prefix('konsumen')
 
         Route::get('/ulasan', [KonsumenController::class, 'ulasan'])->name('ulasan');
         Route::post('/ulasan', [KonsumenController::class, 'storeUlasan'])->name('ulasan.store');
-        Route::post('/ulasan/produk/{product}/vote', [KonsumenController::class, 'voteProduk'])->name('ulasan.vote');
 
         // Profil, Identitas & Pengaturan Role Konsumen (Diakses dari Pojok Kanan Atas)
         Route::get('/profil', [KonsumenController::class, 'profil'])->name('profil');

@@ -627,19 +627,12 @@ class KonsumenController extends Controller
 
         $selectedStoreId = $request->query('store_id');
 
-        $productsForVote = Product::with('store')
-            ->whereHas('store.user', fn ($q) => $q->where('status_verifikasi', 'approved'))
-            ->when($selectedStoreId, fn ($q) => $q->where('store_id', $selectedStoreId))
-            ->latest()
-            ->take(6)
-            ->get();
-
         $reviews = Review::with(['user', 'store'])
             ->when($selectedStoreId, fn ($q) => $q->where('store_id', $selectedStoreId))
             ->latest()
             ->get();
 
-        return view('konsumen.ulasan', compact('stores', 'productsForVote', 'reviews', 'selectedStoreId'));
+        return view('konsumen.ulasan', compact('stores', 'reviews', 'selectedStoreId'));
     }
 
     public function storeUlasan(Request $request): RedirectResponse
@@ -662,23 +655,6 @@ class KonsumenController extends Controller
         return redirect()
             ->route('konsumen.ulasan')
             ->with('success', 'Ulasan pelayanan toko dan laporan akurasi stok berhasil dikirim.');
-    }
-
-    public function voteProduk(Request $request, Product $product): RedirectResponse
-    {
-        $validated = $request->validate([
-            'tipe' => ['required', 'in:sesuai,kosong'],
-        ]);
-
-        if ($validated['tipe'] === 'sesuai') {
-            $product->increment('vote_sesuai');
-            $pesan = "Terima kasih. Voting Stok Sesuai untuk {$product->nama_produk} berhasil dicatat.";
-        } else {
-            $product->increment('vote_kosong');
-            $pesan = "Laporan Stok Kosong untuk {$product->nama_produk} telah dicatat.";
-        }
-
-        return back()->with('success', $pesan);
     }
 
     public function profil(): View
