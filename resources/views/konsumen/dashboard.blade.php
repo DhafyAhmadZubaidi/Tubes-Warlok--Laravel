@@ -28,7 +28,7 @@
                 </div>
 
                 <div class="mb-4">
-                    <p class="text-xs text-slate-300 font-medium mb-1">Total Transaksi Reservasi Selesai</p>
+                    <p class="text-xs text-slate-300 font-medium mb-1">Total Belanja Berhasil</p>
                     <div class="text-2xl font-extrabold tracking-tight">Rp {{ number_format($totalBelanjaSelesai, 0, ',', '.') }}</div>
                     <div class="text-xs text-slate-300/90 font-medium mt-1 truncate">{{ $user->alamat ?? 'Sekitar Kampus' }}</div>
                 </div>
