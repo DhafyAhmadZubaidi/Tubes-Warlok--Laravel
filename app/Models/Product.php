@@ -8,6 +8,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    public const CATALOG_IMAGES = [
+        'beras.jpeg',
+        'minyak-goreng.jpg',
+        'telur.jpeg',
+        'gula-pasir.jpg',
+        'tepung-terigu.jpg',
+        'garam-dapur.jpg',
+        'margarin.jpg',
+        'kecap-manis.jpg',
+        'saus-sambal.jpg',
+        'gas-lpg-3kg.jpg',
+        'air-galon.jpg',
+        'air kemasan.jpeg',
+        'indomie goreng cabe ijo.jpeg',
+        'indomie soto.jpeg',
+        'sarden-kaleng.jpg',
+        'kopi-renceng.jpg',
+        'teh-celup.jpg',
+        'susu-kental-manis.jpg',
+        'sabun.jpeg',
+        'deterjen-bubuk.jpg',
+    ];
+
     protected $fillable = [
         'store_id',
         'sku',
@@ -40,8 +63,13 @@ class Product extends Model
         return $this->hasMany(Reservation::class);
     }
 
+    public function votes(): HasMany
+    {
+        return $this->hasMany(ProductVote::class);
+    }
+
     /**
-     * Mendukung foto dari upload JPG/PNG lokal, link URL eksternal, maupun katalog bawaan.
+     * Mendukung foto dari upload JPG/PNG lokal, link URL eksternal HTTP(S), maupun katalog bawaan.
      */
     public function imageUrl(): string
     {
@@ -49,14 +77,20 @@ class Product extends Model
             return '';
         }
 
-        if (str_starts_with($this->gambar, 'http://') || str_starts_with($this->gambar, 'https://')) {
-            return $this->gambar;
+        $value = trim($this->gambar);
+
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) {
+            return filter_var($value, FILTER_VALIDATE_URL) !== false ? $value : '';
         }
 
-        if (str_starts_with($this->gambar, 'uploads/')) {
-            return asset($this->gambar);
+        if (str_starts_with($value, 'uploads/')) {
+            if (str_contains($value, '..') || ! preg_match('/^uploads\/[a-zA-Z0-9._\/-]+$/', $value)) {
+                return '';
+            }
+
+            return asset($value);
         }
 
-        return asset('images/' . rawurlencode($this->gambar));
+        return asset('images/' . rawurlencode(basename($value)));
     }
 }

@@ -265,6 +265,39 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
     return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+function esc(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function safeImgUrl(url) {
+    const s = String(url ?? '').trim();
+    if (!s || !/^(https?:\/\/|\/)/i.test(s)) return '';
+    return esc(s);
+}
+
+function formatRate(rate) {
+    return (rate === null || rate === undefined) ? 'Baru' : Number(rate).toFixed(1);
+}
+
+function parseUnitNormalization(name, unit, price) {
+    const text = (String(name || '') + ' ' + String(unit || '')).toLowerCase();
+    let m = text.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilogram|g|gr|gram|l|liter|ml)\b/);
+    if (!m) return null;
+    const qty = parseFloat(m[1].replace(',', '.'));
+    if (!qty || qty <= 0) return null;
+    const u = m[2];
+    if (u === 'kg' || u === 'kilogram') return { perBase: price / qty, label: 'kg', group: 'mass' };
+    if (u === 'g' || u === 'gr' || u === 'gram') return { perBase: (price / qty) * 1000, label: 'kg', group: 'mass' };
+    if (u === 'l' || u === 'liter') return { perBase: price / qty, label: 'L', group: 'vol' };
+    if (u === 'ml') return { perBase: (price / qty) * 1000, label: 'L', group: 'vol' };
+    return null;
+}
+
 function recalculateDistances() {
     STORES.forEach((st) => {
         st.dist = haversineMeters(userPos.lat, userPos.lng, st.lat, st.lng);
@@ -343,13 +376,13 @@ function updateLeafletMap(visibleStores) {
 
         const popupHtml =
             '<div style="min-width:190px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12px;line-height:1.45;">' +
-                '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">' + st.name + '</div>' +
-                '<div style="color:#64748b;font-size:11px;margin-bottom:4px;">' + (st.address || '') + '</div>' +
+                '<div style="font-weight:800;font-size:13px;margin-bottom:2px;">' + esc(st.name) + '</div>' +
+                '<div style="color:#64748b;font-size:11px;margin-bottom:4px;">' + esc(st.address || '') + '</div>' +
                 '<div style="font-weight:700;color:' + (st.open ? '#059669' : '#dc2626') + ';font-size:11px;">' +
-                    (st.open ? 'Sedang Buka' : 'Sedang Tutup') + ' &bull; ' + st.jam_kerja +
+                    (st.open ? 'Sedang Buka' : 'Sedang Tutup') + ' &bull; ' + esc(st.jam_kerja) +
                 '</div>' +
-                '<div style="font-size:11px;margin-top:2px;">' + st.hari_operasional + ' &bull; Jarak <b>' + km(st.dist) + '</b></div>' +
-                '<button type="button" onclick="pilihToko(' + st.id + ', true)" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;background:#E74C3C;color:#fff;font-weight:700;font-size:11px;border:0;cursor:pointer;">' +
+                '<div style="font-size:11px;margin-top:2px;">' + esc(st.hari_operasional) + ' &bull; Jarak <b>' + esc(km(st.dist)) + '</b></div>' +
+                '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;background:#E74C3C;color:#fff;font-weight:700;font-size:11px;border:0;cursor:pointer;">' +
                     (isSelected ? 'Tampilkan Semua Warung' : 'Buka Etalase Warung Ini') +
                 '</button>' +
             '</div>';
@@ -360,13 +393,13 @@ function updateLeafletMap(visibleStores) {
 
         storeMarkerById[st.id] = marker;
 
-        legendHtml += '<button type="button" onclick="pilihToko(' + st.id + ', true)" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left cursor-pointer transition ' +
+        legendHtml += '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left cursor-pointer transition ' +
             (isSelected ? 'bg-[#fdecea] text-[#E74C3C] font-bold' : 'hover:bg-slate-100 text-[#2C3E50]') + '">' +
             '<span class="flex items-center gap-2 truncate pr-2">' +
                 '<span class="w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:' + pinColor + '">' + (idx + 1) + '</span>' +
-                '<span class="truncate">' + st.name + '</span>' +
+                '<span class="truncate">' + esc(st.name) + '</span>' +
             '</span>' +
-            '<span class="text-[10px] shrink-0 font-semibold">' + km(st.dist) + '</span>' +
+            '<span class="text-[10px] shrink-0 font-semibold">' + esc(km(st.dist)) + '</span>' +
         '</button>';
     });
 
@@ -428,7 +461,7 @@ function filteredProducts() {
 
     r.sort((a, b) => {
         if (S.sort === "price") return a.price - b.price;
-        if (S.sort === "rate") return b.rate - a.rate;
+        if (S.sort === "rate") return (b.rate ?? -1) - (a.rate ?? -1);
         return a.dist - b.dist;
     });
     return r;
@@ -475,12 +508,12 @@ function renderStoreCards() {
 
     visibleStores.forEach((st, index) => {
         const active = S.storeId === st.id;
-        html += '<button type="button" data-store-card-id="' + st.id + '" onclick="pilihToko(' + st.id + ')" class="store-pill snap-start shrink-0 w-[15.5rem] sm:w-[16.5rem] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
+        html += '<button type="button" data-store-card-id="' + Number(st.id) + '" onclick="pilihToko(' + Number(st.id) + ')" class="store-pill snap-start shrink-0 w-[15.5rem] sm:w-[16.5rem] text-left p-3.5 rounded-2xl border-2 cursor-pointer ' +
             (active ? 'bg-[#2C3E50] text-white border-[#E74C3C] ring-2 ring-[#E74C3C]/25 shadow-md' : 'bg-white text-[#2C3E50] border-gray-200 hover:border-[#E74C3C]') + '">' +
             '<div class="flex items-center justify-between gap-2 mb-1">' +
                 '<span class="inline-flex items-center gap-2 font-extrabold text-xs min-w-0">' +
                     '<span class="w-5 h-5 rounded-full ' + (active ? 'bg-[#E74C3C] text-white' : 'bg-[#2C3E50] text-white') + ' text-[10px] flex items-center justify-center shrink-0">' + (index + 1) + '</span>' +
-                    '<span class="truncate">' + st.name + '</span>' +
+                    '<span class="truncate">' + esc(st.name) + '</span>' +
                 '</span>' +
                 '<span class="inline-flex items-center gap-1 text-[10px] font-bold shrink-0 ' + (st.open ? (active ? 'text-emerald-300' : 'text-emerald-600') : 'text-red-500') + '">' +
                     '<span class="w-2 h-2 rounded-full ' + (st.open ? 'bg-emerald-400' : 'bg-red-500') + '"></span>' +
@@ -488,11 +521,11 @@ function renderStoreCards() {
                 '</span>' +
             '</div>' +
             '<p class="text-[11px] flex items-center gap-1 ' + (active ? 'text-slate-300' : 'text-gray-500') + '">' +
-                SVG_CLOCK + '<span>' + st.jam_kerja + '</span>' +
+                SVG_CLOCK + '<span>' + esc(st.jam_kerja) + '</span>' +
             '</p>' +
             '<div class="flex items-center justify-between text-[11px] ' + (active ? 'text-slate-200' : 'text-gray-600') + ' mt-2 pt-1.5 border-t ' + (active ? 'border-white/10' : 'border-slate-100') + '">' +
-                '<span class="inline-flex items-center gap-1">' + km(st.dist) + ' &bull; ' + SVG_STAR + ' ' + Number(st.rate).toFixed(1) + '</span>' +
-                '<span class="font-bold ' + (active ? 'text-[#ff8a7e]' : 'text-[#E74C3C]') + '">' + st.ready_products + ' produk</span>' +
+                '<span class="inline-flex items-center gap-1">' + esc(km(st.dist)) + ' &bull; ' + SVG_STAR + ' ' + esc(formatRate(st.rate)) + '</span>' +
+                '<span class="font-bold ' + (active ? 'text-[#ff8a7e]' : 'text-[#E74C3C]') + '">' + Number(st.ready_products) + ' produk</span>' +
             '</div>' +
         '</button>';
     });
@@ -527,13 +560,13 @@ function renderSelectedStoreBanner() {
                             '<span>' + (st.open ? 'Sedang Beroperasi' : 'Sedang Tutup') + '</span>' +
                         '</span>' +
                     '</div>' +
-                    '<h3 class="text-lg font-extrabold text-[#2C3E50]">' + st.name + '</h3>' +
-                    '<p class="text-gray-600 font-semibold">Jam Kerja: ' + st.hari_operasional + ' &bull; ' + st.jam_kerja + '</p>' +
-                    '<p class="text-gray-500">' + st.address + ' &bull; Jarak <b>' + km(st.dist) + '</b> &bull; Rating <b>' + Number(st.rate).toFixed(1) + '</b></p>' +
+                    '<h3 class="text-lg font-extrabold text-[#2C3E50]">' + esc(st.name) + '</h3>' +
+                    '<p class="text-gray-600 font-semibold">Jam Kerja: ' + esc(st.hari_operasional) + ' &bull; ' + esc(st.jam_kerja) + '</p>' +
+                    '<p class="text-gray-500">' + esc(st.address) + ' &bull; Jarak <b>' + esc(km(st.dist)) + '</b> &bull; Rating <b>' + esc(formatRate(st.rate)) + '</b></p>' +
                 '</div>' +
             '</div>' +
             '<div class="flex flex-wrap gap-2 text-xs shrink-0">' +
-                '<a href="' + ULASAN_URL + '?store_id=' + st.id + '" class="px-3.5 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 font-bold text-[#2C3E50]">Ulasan Warung</a>' +
+                '<a href="' + esc(ULASAN_URL) + '?store_id=' + Number(st.id) + '" class="px-3.5 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 font-bold text-[#2C3E50]">Ulasan Warung</a>' +
                 '<button type="button" onclick="pilihToko(0)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-[#2C3E50] cursor-pointer">Semua Warung</button>' +
             '</div>' +
         '</div>';
@@ -546,32 +579,33 @@ function productCard(d) {
     const draftQty = S.qtyDraft[d.id] || 1;
     const disabledBuy = d.stock === 0 || !d.open;
 
-    return '<article data-id="' + d.id + '" class="showcase-card rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3 ' +
+    const imgSrc = safeImgUrl(d.img);
+    return '<article data-id="' + Number(d.id) + '" class="showcase-card rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3 ' +
         (onCmp ? 'border-[#E74C3C] ring-1 ring-[#E74C3C]' : 'border-gray-200') + '">' +
         '<div>' +
             '<div class="flex gap-3.5">' +
                 '<div class="h-24 w-24 rounded-xl overflow-hidden border border-slate-200/80 bg-[#F5F5F5] flex-shrink-0 flex items-center justify-center relative">' +
-                    (d.img ? '<img src="' + d.img + '" alt="' + d.name + '" class="h-full w-full object-contain p-1.5">' : SVG_BOX) +
-                    (savedQty > 0 ? '<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#2C3E50] text-white text-[10px] font-extrabold">Di Keranjang: ' + savedQty + '</span>' : '') +
+                    (imgSrc ? '<img src="' + imgSrc + '" alt="' + esc(d.name) + '" class="h-full w-full object-contain p-1.5">' : SVG_BOX) +
+                    (savedQty > 0 ? '<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#2C3E50] text-white text-[10px] font-extrabold">Di Keranjang: ' + Number(savedQty) + '</span>' : '') +
                 '</div>' +
                 '<div class="min-w-0 flex-1 space-y-1">' +
                     '<div class="flex items-start justify-between gap-2">' +
-                        '<span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold uppercase">' + d.cat + '</span>' +
-                        '<span class="rounded-md px-2 py-0.5 text-[11px] font-bold ' + s[1] + '">' + s[0] + '</span>' +
+                        '<span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold uppercase">' + esc(d.cat) + '</span>' +
+                        '<span class="rounded-md px-2 py-0.5 text-[11px] font-bold ' + s[1] + '">' + esc(s[0]) + '</span>' +
                     '</div>' +
-                    '<h4 class="font-extrabold text-[#2C3E50] text-sm sm:text-base leading-snug">' + d.name + '</h4>' +
-                    '<button type="button" onclick="pilihToko(' + d.store_id + ', true)" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
-                        d.store +
+                    '<h4 class="font-extrabold text-[#2C3E50] text-sm sm:text-base leading-snug">' + esc(d.name) + '</h4>' +
+                    '<button type="button" onclick="pilihToko(' + Number(d.store_id) + ', true)" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
+                        esc(d.store) +
                     '</button>' +
                     '<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-gray-500">' +
-                        '<span class="inline-flex items-center gap-0.5 font-semibold text-[#2C3E50]">' + SVG_PIN + '<span>' + km(d.dist) + '</span></span>' +
-                        '<span class="inline-flex items-center gap-0.5 font-semibold">' + SVG_STAR + '<span>' + Number(d.rate).toFixed(1) + '</span></span>' +
+                        '<span class="inline-flex items-center gap-0.5 font-semibold text-[#2C3E50]">' + SVG_PIN + '<span>' + esc(km(d.dist)) + '</span></span>' +
+                        '<span class="inline-flex items-center gap-0.5 font-semibold">' + SVG_STAR + '<span>' + esc(formatRate(d.rate)) + '</span></span>' +
                         '<span class="inline-flex items-center gap-1 font-bold ' + (d.open ? 'text-emerald-600' : 'text-red-500') + '">' +
                             '<span class="w-1.5 h-1.5 rounded-full ' + (d.open ? 'bg-emerald-500' : 'bg-red-500') + '"></span>' +
                             '<span>' + (d.open ? 'Buka' : 'Tutup') + '</span>' +
                         '</span>' +
                     '</div>' +
-                    '<p class="text-[11px] text-gray-500 flex items-center gap-1">' + SVG_CLOCK + '<span>Jam Kerja: ' + d.jam_kerja + '</span></p>' +
+                    '<p class="text-[11px] text-gray-500 flex items-center gap-1">' + SVG_CLOCK + '<span>Jam Kerja: ' + esc(d.jam_kerja) + '</span></p>' +
                 '</div>' +
             '</div>' +
         '</div>' +
@@ -579,8 +613,8 @@ function productCard(d) {
         '<div class="pt-3 border-t border-slate-100 space-y-2.5">' +
             '<div class="flex items-baseline justify-between">' +
                 '<div>' +
-                    '<span class="text-lg font-extrabold text-[#2C3E50]">' + rp(d.price) + '</span>' +
-                    '<span class="text-[11px] text-gray-400 ml-1">/ ' + d.unit + '</span>' +
+                    '<span class="text-lg font-extrabold text-[#2C3E50]">' + esc(rp(d.price)) + '</span>' +
+                    '<span class="text-[11px] text-gray-400 ml-1">/ ' + esc(d.unit) + '</span>' +
                 '</div>' +
                 '<button type="button" data-a="cmp" data-id="' + d.id + '" class="text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer ' +
                     (onCmp ? 'border-[#E74C3C] text-[#E74C3C] bg-[#fdecea]' : 'border-gray-200 text-gray-600 hover:bg-gray-50') + '">' +
@@ -694,23 +728,35 @@ function render() {
 
 function compare() {
     const items = S.cmp.map((id) => DATA.find((d) => d.id === id)).filter(Boolean);
-    const minP = Math.min.apply(null, items.map((d) => d.price));
+    const norms = items.map((d) => parseUnitNormalization(d.name, d.unit, d.price));
+    const canCompareNormalized = norms.every(Boolean) && new Set(norms.map((n) => n.group)).size === 1;
+    const comparePrices = canCompareNormalized ? norms.map((n) => Math.round(n.perBase)) : items.map((d) => d.price);
+    const minP = Math.min.apply(null, comparePrices);
     const minD = Math.min.apply(null, items.map((d) => d.dist));
-    const maxR = Math.max.apply(null, items.map((d) => d.rate));
+    const rated = items.filter((d) => d.rate !== null && d.rate !== undefined);
+    const maxR = rated.length ? Math.max.apply(null, rated.map((d) => d.rate)) : null;
     const TD = "border-b border-[#2C3E50]/10 px-3 py-2.5 text-xs ";
     const BEST = "bg-[#fdecea] font-bold ";
     const row = (label, f) => '<tr><th scope="row" class="' + TD + 'w-28 text-left font-semibold text-[#2C3E50]/60">' + label + '</th>' + items.map(f).join("") + '</tr>';
 
     $("ctable").innerHTML = '<table class="w-full min-w-[500px] border-collapse"><tr><th></th>' +
-        items.map((d) => '<th scope="col" class="' + TD + 'text-left font-bold text-[#2C3E50]">' +
-            (d.img ? '<img src="' + d.img + '" alt="' + d.name + '" class="w-10 h-10 object-contain mb-1 rounded">' : '') +
-            d.name + '<div class="text-[11px] font-normal text-gray-500">' + d.store + '</div></th>').join("") + '</tr>' +
-        row("Harga", (d) => '<td class="' + TD + (d.price === minP ? BEST : '') + '">' + rp(d.price) + (d.price === minP ? ' (Termurah)' : '') + '</td>') +
-        row("Jarak", (d) => '<td class="' + TD + (d.dist === minD ? BEST : '') + '">' + km(d.dist) + (d.dist === minD ? ' (Terdekat)' : '') + '</td>') +
-        row("Jam Kerja", (d) => '<td class="' + TD + '">' + d.jam_kerja + '</td>') +
-        row("Stok", (d) => { const s = stk(d.stock); return '<td class="' + TD + '"><span class="rounded-md px-2 py-0.5 text-xs font-bold ' + s[1] + '">' + s[0] + '</span></td>'; }) +
-        row("Rating", (d) => '<td class="' + TD + (d.rate === maxR ? BEST : '') + '"><span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.rate).toFixed(1) + '</span></span></td>') +
-        row("Aksi", (d) => '<td class="' + TD + '"><button type="button" data-a="modal-cart" data-id="' + d.id + '" class="px-3 py-1.5 rounded-lg bg-[#E74C3C] text-white font-bold cursor-pointer"' + (d.stock === 0 || !d.open ? ' disabled' : '') + '>Simpan Reservasi</button></td>') +
+        items.map((d) => {
+            const imgSrc = safeImgUrl(d.img);
+            return '<th scope="col" class="' + TD + 'text-left font-bold text-[#2C3E50]">' +
+                (imgSrc ? '<img src="' + imgSrc + '" alt="' + esc(d.name) + '" class="w-10 h-10 object-contain mb-1 rounded">' : '') +
+                esc(d.name) + '<div class="text-[11px] font-normal text-gray-500">' + esc(d.store) + '</div></th>';
+        }).join("") + '</tr>' +
+        row("Harga", (d, idx) => {
+            const norm = norms[idx];
+            const isBest = comparePrices[idx] === minP;
+            const normText = norm ? '<div class="text-[10px] text-gray-500 font-normal">(' + esc(rp(Math.round(norm.perBase))) + ' / ' + esc(norm.label) + ')</div>' : '';
+            return '<td class="' + TD + (isBest ? BEST : '') + '">' + esc(rp(d.price)) + (isBest ? (canCompareNormalized ? ' (Hemat / ' + esc(norm.label) + ')' : ' (Termurah)') : '') + normText + '</td>';
+        }) +
+        row("Jarak", (d) => '<td class="' + TD + (d.dist === minD ? BEST : '') + '">' + esc(km(d.dist)) + (d.dist === minD ? ' (Terdekat)' : '') + '</td>') +
+        row("Jam Kerja", (d) => '<td class="' + TD + '">' + esc(d.jam_kerja) + '</td>') +
+        row("Stok", (d) => { const s = stk(d.stock); return '<td class="' + TD + '"><span class="rounded-md px-2 py-0.5 text-xs font-bold ' + s[1] + '">' + esc(s[0]) + '</span></td>'; }) +
+        row("Rating", (d) => '<td class="' + TD + (maxR !== null && d.rate === maxR ? BEST : '') + '"><span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + esc(formatRate(d.rate)) + '</span></span></td>') +
+        row("Aksi", (d) => '<td class="' + TD + '"><button type="button" data-a="modal-cart" data-id="' + Number(d.id) + '" class="px-3 py-1.5 rounded-lg bg-[#E74C3C] text-white font-bold cursor-pointer"' + (d.stock === 0 || !d.open ? ' disabled' : '') + '>Simpan Reservasi</button></td>') +
         '</table>';
     $("dlg").showModal();
 }
@@ -780,8 +826,8 @@ $("loc").onclick = () => {
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 const distFromCampus = haversineMeters(-6.9733, 107.6305, pos.coords.latitude, pos.coords.longitude);
-                // Gunakan GPS aktual jika di area Bandung, atau tetap pusat kampus agar warung lokal tetap mudah diuji
-                if (distFromCampus <= 15000) {
+                const insideCampusArea = distFromCampus <= 15000;
+                if (insideCampusArea) {
                     userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                 } else {
                     userPos = { lat: -6.9733, lng: 107.6305 };
@@ -790,7 +836,9 @@ $("loc").onclick = () => {
                 recalculateDistances();
                 render();
                 leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
-                toast("Peta Leaflet disinkronkan ke titik lokasi kos sekitar kampus.");
+                toast(insideCampusArea
+                    ? "Peta disinkronkan ke lokasi GPS aktual Anda."
+                    : "Lokasi GPS Anda berada >15 km dari area kampus; peta diarahkan ke titik pusat kampus Bojongsoang.");
             },
             () => {
                 leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
@@ -871,10 +919,11 @@ $("list").onclick = (e) => {
         window.warlokConfirm2Step({
             title: "Verifikasi Pembelian & Reservasi Barang",
             message: "Barang ini akan dimasukkan ke Keranjang Reservasi dan Anda akan diarahkan ke halaman Checkout untuk mengunci stok.",
-            summaryHtml:
-                "<p>Produk: <b>" + item.name + " (x" + qty + ")</b></p>" +
-                "<p>Warung: <b>" + item.store + " (" + item.jam_kerja + ")</b></p>" +
-                "<p>Estimasi Bayar: <b class='text-[#E74C3C]'>" + estTotal + "</b></p>",
+            summaryRows: [
+                { label: "Produk", value: item.name + " (x" + qty + ")" },
+                { label: "Warung", value: item.store + " (" + item.jam_kerja + ")" },
+                { label: "Estimasi Bayar", value: estTotal, className: "text-[#E74C3C]" }
+            ],
             confirmText: "Ya, Lanjut ke Checkout Reservasi",
             onConfirm: function () {
                 tambahKeReservasi(id, true, b);

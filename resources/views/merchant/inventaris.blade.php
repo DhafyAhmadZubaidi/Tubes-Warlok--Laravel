@@ -165,19 +165,19 @@
 
                 <div>
                     <label class="block font-bold mb-1">Harga Jual (Rp)</label>
-                    <input type="number" name="harga" id="f_harga" value="3500" min="100" required
+                    <input type="number" name="harga" id="f_harga" value="3500" min="100" max="50000000" required
                            class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
 
                 <div>
                     <label class="block font-bold mb-1">Jumlah Stok</label>
-                    <input type="number" name="stok" id="f_stok" value="25" min="0" required
+                    <input type="number" name="stok" id="f_stok" value="25" min="0" max="100000" required
                            class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
 
                 <div>
                     <label class="block font-bold mb-1">Batas Stok Minimum</label>
-                    <input type="number" name="stok_minimum" id="f_min" value="5" min="1"
+                    <input type="number" name="stok_minimum" id="f_min" value="5" min="1" max="10000"
                            class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
 
@@ -453,11 +453,13 @@ function isiFormEdit(p) {
     document.getElementById('f_stok').value = p.stok || 0;
     document.getElementById('f_min').value = p.stok_minimum || 5;
 
+    document.getElementById('f_foto_file').value = '';
     if (p.gambar && (p.gambar.startsWith('http://') || p.gambar.startsWith('https://'))) {
         switchFotoMode('url');
         document.getElementById('f_foto_url').value = p.gambar;
         document.getElementById('f_gambar_katalog').value = '';
     } else {
+        switchFotoMode('upload');
         document.getElementById('f_foto_url').value = '';
         document.getElementById('f_gambar_katalog').value = (!p.gambar || p.gambar.startsWith('uploads/')) ? '' : p.gambar;
     }

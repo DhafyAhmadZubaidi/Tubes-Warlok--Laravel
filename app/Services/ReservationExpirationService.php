@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 class ReservationExpirationService
 {
     /**
-     * Membatalkan reservasi aktif (pending/ready) yang sudah melewati batas_ambil
-     * dan mengembalikan stok produk secara atomik dengan row locking.
+     * Membatalkan reservasi aktif (pending/ready) yang sudah melewati batas_ambil,
+     * mengembalikan stok produk secara atomik, dan membatalkan transaksi Midtrans terkait.
      */
     public function expireOverdue(?int $userId = null, ?int $storeId = null): int
     {
@@ -28,7 +28,9 @@ class ReservationExpirationService
             return 0;
         }
 
-        return DB::transaction(function () use ($overdueIds): int {
+        $expiredOrderIds = [];
+
+        $expiredCount = DB::transaction(function () use ($overdueIds, &$expiredOrderIds): int {
             $reservations = Reservation::whereIn('id', $overdueIds)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -52,12 +54,15 @@ class ReservationExpirationService
                 ->get()
                 ->keyBy('id');
 
-            $expiredCount = 0;
+            $count = 0;
 
             foreach ($eligible as $res) {
                 $update = ['status' => 'cancelled'];
                 if ($res->payment_status === 'pending_payment') {
                     $update['payment_status'] = 'expired';
+                    if (! empty($res->midtrans_order_id)) {
+                        $expiredOrderIds[$res->midtrans_order_id] = true;
+                    }
                 }
                 $res->update($update);
 
@@ -65,10 +70,19 @@ class ReservationExpirationService
                 if ($product) {
                     $product->increment('stok', $res->jumlah);
                 }
-                $expiredCount++;
+                $count++;
             }
 
-            return $expiredCount;
+            return $count;
         });
+
+        if (! empty($expiredOrderIds)) {
+            $midtrans = app(MidtransPaymentService::class);
+            foreach (array_keys($expiredOrderIds) as $orderId) {
+                $midtrans->cancelOrExpireTransaction($orderId);
+            }
+        }
+
+        return $expiredCount;
     }
 }

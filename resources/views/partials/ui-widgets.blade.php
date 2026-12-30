@@ -305,11 +305,28 @@
         window.warlokConfirm2Step = function (opts) {
             titleEl.textContent = opts.title || 'Verifikasi Tindakan Penting';
             msgEl.textContent = opts.message || 'Pastikan seluruh informasi sudah sesuai sebelum melanjutkan.';
-            if (opts.summaryHtml) {
-                sumEl.innerHTML = opts.summaryHtml;
+            sumEl.textContent = '';
+
+            if (Array.isArray(opts.summaryRows) && opts.summaryRows.length > 0) {
+                opts.summaryRows.forEach(function (row) {
+                    const p = document.createElement('p');
+                    if (row.label) {
+                        p.appendChild(document.createTextNode(row.label + ': '));
+                    }
+                    const b = document.createElement('b');
+                    if (row.className) b.className = row.className;
+                    b.textContent = String(row.value ?? '');
+                    p.appendChild(b);
+                    sumEl.appendChild(p);
+                });
+                sumEl.classList.remove('hidden');
+            } else if (opts.summaryText) {
+                const p = document.createElement('p');
+                p.className = 'font-semibold';
+                p.textContent = String(opts.summaryText);
+                sumEl.appendChild(p);
                 sumEl.classList.remove('hidden');
             } else {
-                sumEl.innerHTML = '';
                 sumEl.classList.add('hidden');
             }
             checkEl.checked = false;
@@ -339,25 +356,30 @@
 
             e.preventDefault();
 
-            let summaryRows = '';
+            let summaryRows = [];
+            let summaryText = '';
             if (form.dataset.verifyType === 'register') {
                 const roleVal = form.querySelector('[name="role"]')?.value || '';
                 const nameVal = form.querySelector('[name="name"]')?.value || '-';
                 const userVal = form.querySelector('[name="username"]')?.value || '-';
                 const tokoVal = form.querySelector('[name="nama_toko"]')?.value || '';
-                summaryRows =
-                    '<p>Peran Dipilih: <b class="uppercase">' + roleVal + '</b></p>' +
-                    '<p>Nama Lengkap: <b>' + nameVal + '</b></p>' +
-                    '<p>Username Login: <b>' + userVal + '</b></p>' +
-                    (roleVal === 'merchant' && tokoVal ? '<p>Nama Toko Fisik: <b>' + tokoVal + '</b></p>' : '');
+                summaryRows = [
+                    { label: 'Peran Dipilih', value: roleVal, className: 'uppercase' },
+                    { label: 'Nama Lengkap', value: nameVal },
+                    { label: 'Username Login', value: userVal }
+                ];
+                if (roleVal === 'merchant' && tokoVal) {
+                    summaryRows.push({ label: 'Nama Toko Fisik', value: tokoVal });
+                }
             } else if (form.dataset.verifySummary) {
-                summaryRows = '<p class="font-semibold">' + form.dataset.verifySummary + '</p>';
+                summaryText = form.dataset.verifySummary;
             }
 
             window.warlokConfirm2Step({
                 title: form.getAttribute('data-verify-title'),
                 message: form.getAttribute('data-verify-message') || 'Tindakan ini memerlukan konfirmasi tahap kedua agar tidak terjadi kesalahan input.',
-                summaryHtml: summaryRows,
+                summaryRows: summaryRows,
+                summaryText: summaryText,
                 confirmText: form.getAttribute('data-verify-button') || 'Ya, Verifikasi & Lanjutkan',
                 onConfirm: function () {
                     if (form.dataset.submitting === '1') return;

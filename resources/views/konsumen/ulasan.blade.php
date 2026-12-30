@@ -59,14 +59,20 @@
         <!-- Kolom Kanan (5 Col): Form Kirim Ulasan & Lapor Stok Tidak Akurat -->
         <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-gray-200 h-fit">
             <h3 class="text-base font-extrabold text-[#2C3E50] mb-4">Form Ulasan & Pelaporan Stok Tidak Akurat</h3>
+            @if(empty($eligibleStoreIds))
+                <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                    Ulasan hanya dapat dikirim untuk warung tempat Anda telah menyelesaikan minimal 1 transaksi reservasi.
+                </div>
+            @endif
             <form action="{{ route('konsumen.ulasan.store') }}" method="POST" class="space-y-3.5 text-xs">
                 @csrf
                 <div>
                     <label class="block font-bold mb-1">Pilih Nama Toko / Warung</label>
                     <select name="store_id" required class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none">
                         @foreach($stores as $store)
+                            @php $isEligible = in_array($store->id, $eligibleStoreIds ?? [], true); @endphp
                             <option value="{{ $store->id }}" {{ $selectedStoreId == $store->id ? 'selected' : '' }}>
-                                {{ $store->nama_toko }} (Radius {{ $store->jarak_meter }}m)
+                                {{ $store->nama_toko }} (Radius {{ $store->jarak_meter }}m){{ $isEligible ? ' — Sudah Pernah Belanja' : '' }}
                             </option>
                         @endforeach
                     </select>

@@ -27,8 +27,12 @@ class RoleMiddleware
             $request->session()->regenerateToken();
 
             $pesan = $status === 'rejected'
-                ? 'Pendaftaran akun Anda ditolak oleh Admin.'
+                ? 'Akun Anda sedang dinonaktifkan oleh Admin.'
                 : 'Akun Anda masih menunggu verifikasi dari Admin.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $pesan], 403);
+            }
 
             return redirect()->route('login')->withErrors(['username' => $pesan]);
         }
