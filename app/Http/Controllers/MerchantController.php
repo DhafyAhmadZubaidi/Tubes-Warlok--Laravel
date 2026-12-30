@@ -533,7 +533,7 @@ class MerchantController extends Controller
     {
         $store = $this->currentStore();
 
-        $reviews = Review::with('user')
+        $reviews = Review::with(['user', 'product'])
             ->where('store_id', $store->id)
             ->latest()
             ->get();
@@ -542,8 +542,9 @@ class MerchantController extends Controller
             ->orderByDesc('vote_kosong')
             ->get();
 
-       $avgRating = (float) Auth::user()->store->averageRating();
-        $laporanTidakAkurat = $reviews->filter(fn ($r) => ! str_contains($r->status_akurasi, 'Akurat Sesuai'))->count();
+        $avgRating = (float) ($store->averageRating($reviews) ?? 0.0);
+        $statusPositif = KonsumenController::STATUS_POSITIF_OPTIONS;
+        $laporanTidakAkurat = $reviews->filter(fn ($r) => ! in_array($r->status_akurasi, $statusPositif, true))->count();
 
         return view('merchant.ulasan', compact('store', 'reviews', 'products', 'avgRating', 'laporanTidakAkurat'));
     }

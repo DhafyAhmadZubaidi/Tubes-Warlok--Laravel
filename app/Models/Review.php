@@ -7,7 +7,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Review extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'user_id',
+        'store_id',
+        'product_id',
+        'rating',
+        'status_akurasi',
+        'komentar',
+        'balasan_merchant',
+        'dibalas_pada',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'dibalas_pada' => 'datetime',
+        ];
+    }
 
     public function user(): BelongsTo
     {

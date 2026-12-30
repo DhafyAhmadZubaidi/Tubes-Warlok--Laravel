@@ -59,8 +59,17 @@
                         </div>
                     </div>
 
-                    <div>
-                        <span class="inline-block px-2.5 py-0.5 rounded font-bold text-[11px] {{ str_contains($rev->status_akurasi, 'Akurat Sesuai') ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-[#E74C3C]' }}">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        @if($rev->product)
+                            <span class="inline-block px-2.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[11px]">
+                                Rating Produk: {{ $rev->product->nama_produk }}
+                            </span>
+                        @else
+                            <span class="inline-block px-2.5 py-0.5 rounded bg-gray-200 text-[#2C3E50] font-bold text-[11px]">
+                                Rating Toko
+                            </span>
+                        @endif
+                        <span class="inline-block px-2.5 py-0.5 rounded font-bold text-[11px] {{ in_array($rev->status_akurasi, \App\Http\Controllers\KonsumenController::STATUS_POSITIF_OPTIONS, true) ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-[#E74C3C]' }}">
                             {{ $rev->status_akurasi }}
                         </span>
                     </div>

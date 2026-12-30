@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class Store extends Model
 {
@@ -96,9 +97,9 @@ class Store extends Model
      * Rating produk dirata-rata per produk terlebih dahulu.
      * Satu-satunya rumus rating toko, dipakai konsumen & merchant.
      */
-    public function averageRating(): ?float
+    public function averageRating(?Collection $preloadedReviews = null): ?float
     {
-        $reviews = $this->reviews;
+        $reviews = $preloadedReviews ?? $this->reviews()->get();
 
         $pelayanan = $reviews->whereNull('product_id')->avg('rating');
 
