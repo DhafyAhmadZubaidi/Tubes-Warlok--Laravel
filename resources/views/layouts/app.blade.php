@@ -36,10 +36,10 @@
 <div class="min-h-screen flex flex-col lg:flex-row">
 
     <!-- ================= 1. SIDEBAR KIRI (MENU UTAMA SESUAI ROLE) ================= -->
-    <aside class="w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:min-h-screen">
+    <aside class="w-full lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:h-screen lg:overflow-y-auto bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0">
         <div>
             <!-- Logo Aplikasi -->
-            <div class="flex items-center gap-3 pb-4 border-b border-slate-600">
+            <div class="wl-vt-brand flex items-center gap-3 pb-4 border-b border-slate-600">
                 <div class="w-10 h-10 rounded-xl bg-[#E74C3C] flex items-center justify-center text-white shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z" />
@@ -164,7 +164,7 @@
                       data-verify-message="Apakah Anda yakin ingin keluar dari sesi Administrator WarLok?"
                       data-verify-button="Ya, Logout Sekarang">
                     @csrf
-                    <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
+                    <button type="submit" data-magnetic class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
                         </svg>
@@ -194,11 +194,11 @@
     </aside>
 
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN BLADE) ================= -->
-    <div class="flex-1 flex flex-col min-h-screen min-w-0">
+    <div class="flex-1 flex flex-col min-h-screen min-w-0 lg:ml-64">
 
         <!-- Header Atas dengan Ukuran Font, Dark Mode, Waktu Live, & Dropdown Profil -->
         <header class="bg-white border-b border-gray-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
-            <div>
+            <div class="wl-vt-greeting">
                 <h2 class="text-base font-extrabold text-[#2C3E50]">{{ $displayGreeting }}</h2>
                 <p class="text-xs text-gray-500">{{ $displaySub }}</p>
             </div>
@@ -321,14 +321,14 @@
         <!-- Flash Notifications -->
         <div class="px-6 pt-4 max-w-7xl w-full mx-auto space-y-2">
             @if(session('success'))
-                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm">
+                <div class="wl-flash-item bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm">
                     <div class="flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4 text-emerald-600 shrink-0">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                         </svg>
                         <span>{{ session('success') }}</span>
                     </div>
-                    <button type="button" onclick="this.parentElement.remove()" class="text-emerald-700 hover:text-emerald-950 ml-4 cursor-pointer">
+                    <button type="button" data-flash-close aria-label="Tutup notifikasi" class="text-emerald-700 hover:text-emerald-950 ml-4 cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -337,7 +337,7 @@
             @endif
 
             @if($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-semibold space-y-1 shadow-sm">
+                <div class="wl-flash-item bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-semibold space-y-1 shadow-sm">
                     @foreach($errors->all() as $err)
                         <div class="flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">

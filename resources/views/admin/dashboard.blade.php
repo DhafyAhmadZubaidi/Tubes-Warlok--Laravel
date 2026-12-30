@@ -3,7 +3,7 @@
 @section('title', 'WarLok — Dashboard Administrator')
 
 @section('content')
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+<div data-stagger class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
 
     <!-- CARD 1: KARTU MANAJEMEN EKOSISTEM ADMIN (COL-SPAN-4) -->
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between">
@@ -13,7 +13,7 @@
                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Auto-Aktif</span>
             </div>
 
-            <div class="rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg relative overflow-hidden">
+            <div data-tilt-card class="wl-vt-hero rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg relative overflow-hidden">
                 <div class="absolute -right-8 -bottom-8 w-40 h-40 rounded-full bg-white/5 pointer-events-none"></div>
                 <div class="flex justify-between items-start mb-6">
                     <div>
@@ -27,15 +27,15 @@
 
                 <div class="mb-4">
                     <p class="text-xs text-slate-300 font-medium mb-1">Total Pengguna Terdaftar</p>
-                    <div class="text-2xl font-extrabold tracking-tight">{{ $stats['total_user'] }} Akun</div>
+                    <div data-roll class="text-2xl font-extrabold tracking-tight">{{ $stats['total_user'] }} Akun</div>
                     <div class="text-xs text-slate-300/90 font-medium mt-0.5">
-                        {{ $stats['approved_merchant'] }} Merchant &bull; {{ $stats['approved_konsumen'] }} Konsumen
+                        <span data-roll>{{ $stats['approved_merchant'] }}</span> Merchant &bull; <span data-roll>{{ $stats['approved_konsumen'] }}</span> Konsumen
                     </div>
                 </div>
 
                 <div class="flex justify-between items-center text-[11px] font-semibold tracking-wider text-slate-300 pt-2 border-t border-white/10">
                     <span>ADMIN UTAMA</span>
-                    <span>{{ $stats['total_produk'] }} SKU PRODUK</span>
+                    <span data-roll>{{ $stats['total_produk'] }} SKU PRODUK</span>
                 </div>
             </div>
         </div>
@@ -45,7 +45,7 @@
                 <p class="text-xs font-semibold text-slate-500">Manajemen Peran</p>
                 <p class="text-sm font-extrabold text-[#2C3E50] mt-0.5">Konsumen & Merchant</p>
             </div>
-            <a href="{{ route('admin.verifikasi') }}" class="bg-[#FDEAEA] text-[#E74C3C] hover:bg-red-100 px-3.5 py-2 rounded-full text-xs font-bold transition">
+            <a href="{{ route('admin.verifikasi') }}" data-magnetic class="bg-[#FDEAEA] text-[#E74C3C] hover:bg-red-100 px-3.5 py-2 rounded-full text-xs font-bold transition">
                 Kelola Role User
             </a>
         </div>
@@ -57,28 +57,28 @@
             <h3 class="font-extrabold text-[#2C3E50] text-base mb-1">Statistik Ekosistem WarLok</h3>
             <p class="text-xs text-slate-400 font-medium mb-5">Ringkasan aktivitas lintas peran dalam sistem</p>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div data-stagger class="grid grid-cols-2 gap-3">
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p class="text-[11px] font-bold text-slate-400 uppercase">Merchant Aktif</p>
-                    <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $stats['approved_merchant'] }}</p>
+                    <p data-roll class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $stats['approved_merchant'] }}</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p class="text-[11px] font-bold text-slate-400 uppercase">Konsumen Aktif</p>
-                    <p class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['approved_konsumen'] }}</p>
+                    <p data-roll class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['approved_konsumen'] }}</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p class="text-[11px] font-bold text-slate-400 uppercase">Total Reservasi</p>
-                    <p class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['total_reservasi'] }}</p>
+                    <p data-roll class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['total_reservasi'] }}</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
                     <p class="text-[11px] font-bold text-slate-400 uppercase">Ulasan Masuk</p>
-                    <p class="text-2xl font-extrabold text-[#E74C3C] mt-1">{{ $stats['total_ulasan'] }}</p>
+                    <p data-roll class="text-2xl font-extrabold text-[#E74C3C] mt-1">{{ $stats['total_ulasan'] }}</p>
                 </div>
             </div>
         </div>
 
         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Hold-stok aktif saat ini: <b class="text-[#2C3E50]">{{ $stats['reservasi_aktif'] }} tiket</b></span>
+            <span>Hold-stok aktif saat ini: <b data-roll class="text-[#2C3E50]">{{ $stats['reservasi_aktif'] }} tiket</b></span>
             <span class="text-emerald-600 font-bold">Realtime</span>
         </div>
     </section>
@@ -94,7 +94,7 @@
             </div>
             <p class="text-xs text-slate-400 font-medium mb-4">Pendaftaran baru tidak lagi tertahan verifikasi</p>
 
-            <div class="space-y-2.5">
+            <div data-stagger class="space-y-2.5">
                 @forelse($penggunaTerbaru as $p)
                     <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs flex items-center justify-between gap-2">
                         <div class="min-w-0">
@@ -115,7 +115,7 @@
             </div>
         </div>
 
-        <a href="{{ route('admin.verifikasi') }}" class="mt-4 w-full py-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition block">
+        <a href="{{ route('admin.verifikasi') }}" data-magnetic class="mt-4 w-full py-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition block">
             Kelola Semua Pengguna & Role
         </a>
     </section>
@@ -130,7 +130,7 @@
             <a href="{{ route('admin.verifikasi', ['role' => 'merchant']) }}" class="text-xs font-bold text-[#E74C3C] hover:underline">Lihat Merchant</a>
         </div>
 
-        <div class="space-y-2.5">
+        <div data-stagger class="space-y-2.5">
             @foreach($tokoTerdaftar as $toko)
                 <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div class="flex items-center gap-3">
@@ -159,7 +159,7 @@
             <p class="text-xs text-slate-400 font-medium">Ulasan terbaru konsumen terhadap mitra toko</p>
         </div>
 
-        <div class="space-y-3 text-xs">
+        <div data-stagger class="space-y-3 text-xs">
             @foreach($ulasanLaporan as $ul)
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
                     <div class="flex items-center justify-between font-bold">

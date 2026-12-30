@@ -52,7 +52,7 @@
                 </p>
             </div>
         </div>
-        <a href="{{ route('konsumen.reservasi') }}" class="px-4 py-2 rounded-xl bg-[#E74C3C] hover:bg-red-600 text-white text-xs font-bold transition shrink-0">
+        <a href="{{ route('konsumen.reservasi') }}" data-magnetic class="px-4 py-2 rounded-xl bg-[#E74C3C] hover:bg-red-600 text-white text-xs font-bold transition shrink-0">
             Lihat & Checkout Reservasi
         </a>
     </div>
@@ -192,9 +192,9 @@
 </div>
 
 <!-- ===== BAR BANDINGKAN HARGA ===== -->
-<div id="cmpbar" class="fixed inset-x-0 bottom-0 z-20 flex translate-y-full items-center justify-center gap-3 bg-[#2C3E50] px-4 py-3 text-white transition-transform shadow-lg">
+<div id="cmpbar" class="fixed inset-x-0 bottom-0 z-20 flex flex-wrap translate-y-full items-center justify-center gap-2 sm:gap-3 bg-[#2C3E50] px-4 py-3 text-white transition-transform shadow-lg">
     <span id="cmpn" class="font-bold text-xs sm:text-sm"></span>
-    <button id="cmpgo" type="button" class="rounded-lg bg-[#E74C3C] px-4 py-1.5 text-xs sm:text-sm font-bold text-white disabled:opacity-40 hover:opacity-90 cursor-pointer">Bandingkan Harga</button>
+    <button id="cmpgo" type="button" data-magnetic class="rounded-lg bg-[#E74C3C] px-4 py-1.5 text-xs sm:text-sm font-bold text-white disabled:opacity-40 hover:opacity-90 cursor-pointer">Bandingkan Harga</button>
     <button id="cmpclr" type="button" class="rounded-lg border border-white/30 px-3 py-1.5 text-xs sm:text-sm hover:bg-white/10 cursor-pointer">Reset</button>
 </div>
 
@@ -279,6 +279,10 @@ recalculateDistances();
 function toast(t) {
     const el = $("toast");
     if (!el) return;
+    if (window.WarlokMotion && typeof window.WarlokMotion.showToast === 'function') {
+        window.WarlokMotion.showToast(el, t, 2800);
+        return;
+    }
     el.textContent = t;
     el.hidden = false;
     clearTimeout(toast.t);
@@ -377,7 +381,12 @@ function updateGlobalCartIndicators(totalQty, totalPrice) {
     const sbBadge = $("sidebarCartBadge");
     const sbCount = $("sidebarCartCount");
     if (sbBadge && sbCount) {
-        sbCount.textContent = totalQty;
+        if (window.WarlokMotion) {
+            window.WarlokMotion.rollTo(sbCount, String(totalQty), 280);
+            window.WarlokMotion.popBadge(sbBadge);
+        } else {
+            sbCount.textContent = totalQty;
+        }
         sbBadge.classList.toggle("hidden", totalQty <= 0);
         sbBadge.classList.toggle("inline-flex", totalQty > 0);
     }
@@ -389,16 +398,33 @@ function updateGlobalCartIndicators(totalQty, totalPrice) {
         hdText.textContent = totalQty > 0 ? (totalQty + " di Reservasi") : "Reservasi";
         hdDot.classList.toggle("hidden", totalQty <= 0);
         hdDot.classList.toggle("block", totalQty > 0);
+        if (window.WarlokMotion && totalQty > 0) {
+            window.WarlokMotion.popBadge(hdLink);
+        }
     }
 
     const banner = $("showcaseCartBanner");
     const bQty = $("bannerCartQty");
     const bTotal = $("bannerCartTotal");
     if (banner && bQty && bTotal) {
-        bQty.textContent = totalQty;
-        bTotal.textContent = rp(totalPrice);
-        banner.classList.toggle("hidden", totalQty <= 0);
-        banner.classList.toggle("flex", totalQty > 0);
+        const wasHidden = banner.classList.contains("hidden");
+        if (window.WarlokMotion) {
+            window.WarlokMotion.rollTo(bQty, String(totalQty), 320);
+            window.WarlokMotion.rollTo(bTotal, rp(totalPrice), 360);
+        } else {
+            bQty.textContent = totalQty;
+            bTotal.textContent = rp(totalPrice);
+        }
+        if (totalQty > 0) {
+            banner.classList.remove("hidden");
+            banner.classList.add("flex");
+            if (wasHidden && window.WarlokMotion) window.WarlokMotion.panelIn(banner);
+        } else if (window.WarlokMotion && !wasHidden) {
+            window.WarlokMotion.panelHide(banner, () => banner.classList.remove("flex"));
+        } else {
+            banner.classList.add("hidden");
+            banner.classList.remove("flex");
+        }
     }
 }
 
@@ -436,22 +462,24 @@ function filteredProducts() {
 
 window.pilihToko = function (storeId, focusMapAndSlider = false) {
     S.storeId = (S.storeId === storeId && storeId !== 0) ? 0 : storeId;
-    render();
+    render({ isStoreSwitch: true });
 
+    const flyDur = (window.WarlokMotion && window.WarlokMotion.reducedMotion) ? 0 : 0.5;
     if (S.storeId && storeMarkerById[S.storeId]) {
         const st = STORES.find((x) => x.id === S.storeId);
         if (st) {
-            leafletMap.flyTo([st.lat, st.lng], 16, { duration: 0.5 });
+            leafletMap.flyTo([st.lat, st.lng], 16, { duration: flyDur });
             storeMarkerById[S.storeId].openPopup();
         }
     } else if (S.storeId === 0) {
-        leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.5 });
+        leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: flyDur });
     }
 
     if (focusMapAndSlider) {
         const cardEl = document.querySelector('[data-store-card-id="' + S.storeId + '"]');
         if (cardEl) {
-            cardEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+            const behavior = (window.WarlokMotion && window.WarlokMotion.reducedMotion) ? "auto" : "smooth";
+            cardEl.scrollIntoView({ behavior, inline: "center", block: "nearest" });
         }
     }
 };
@@ -504,8 +532,12 @@ function renderStoreCards() {
 function renderSelectedStoreBanner() {
     const box = $("selectedStoreBanner");
     if (!S.storeId) {
-        box.classList.add("hidden");
-        box.innerHTML = "";
+        if (!box.classList.contains("hidden") && window.WarlokMotion) {
+            window.WarlokMotion.panelHide(box, () => { box.innerHTML = ""; });
+        } else {
+            box.classList.add("hidden");
+            box.innerHTML = "";
+        }
         return;
     }
     const st = STORES.find((x) => x.id === S.storeId);
@@ -514,9 +546,10 @@ function renderSelectedStoreBanner() {
         return;
     }
 
+    const wasHidden = box.classList.contains("hidden");
     box.classList.remove("hidden");
     box.innerHTML =
-        '<div class="bg-white p-5 rounded-2xl border-2 border-[#E74C3C]/30 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+        '<div class="wl-store-vt-target bg-white p-5 rounded-2xl border-2 border-[#E74C3C]/30 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
             '<div class="flex items-start gap-3.5">' +
                 '<div class="w-11 h-11 rounded-2xl bg-[#2C3E50] text-white flex items-center justify-center shrink-0">' + SVG_STORE + '</div>' +
                 '<div class="space-y-1 text-xs">' +
@@ -537,6 +570,9 @@ function renderSelectedStoreBanner() {
                 '<button type="button" onclick="pilihToko(0)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-[#2C3E50] cursor-pointer">Semua Warung</button>' +
             '</div>' +
         '</div>';
+    if (wasHidden && window.WarlokMotion) {
+        window.WarlokMotion.panelIn(box);
+    }
 }
 
 function productCard(d) {
@@ -606,8 +642,18 @@ function productCard(d) {
     '</article>';
 }
 
-async function tambahKeReservasi(productId, langsungBeli = false) {
+let _wlCartRenderTimer = null;
+const _wlCartInFlight = new Set();
+
+async function tambahKeReservasi(productId, langsungBeli = false, triggerBtn = null) {
+    if (_wlCartInFlight.has(productId)) return;
+    if (triggerBtn && triggerBtn.dataset && triggerBtn.dataset.morphState) return;
+    _wlCartInFlight.add(productId);
+
     const qty = S.qtyDraft[productId] || 1;
+    if (triggerBtn && window.WarlokMotion) {
+        window.WarlokMotion.morphButton(triggerBtn, 'loading', langsungBeli ? 'Memproses...' : 'Menyimpan...');
+    }
     try {
         const res = await fetch(ADD_CART_URL, {
             method: "POST",
@@ -621,6 +667,10 @@ async function tambahKeReservasi(productId, langsungBeli = false) {
 
         const payload = await res.json();
         if (!res.ok || !payload.ok) {
+            _wlCartInFlight.delete(productId);
+            if (triggerBtn && window.WarlokMotion) {
+                window.WarlokMotion.morphButton(triggerBtn, 'idle');
+            }
             toast(payload.message || "Gagal menambahkan barang ke reservasi.");
             return;
         }
@@ -633,14 +683,32 @@ async function tambahKeReservasi(productId, langsungBeli = false) {
         CART_BY_PRODUCT[productId] = payload.product_qty;
         S.qtyDraft[productId] = 1;
         updateGlobalCartIndicators(payload.total_qty, payload.total_price);
-        render();
         toast(payload.message);
+
+        if (triggerBtn && window.WarlokMotion && document.body.contains(triggerBtn)) {
+            window.WarlokMotion.morphButton(triggerBtn, 'success', 'Tersimpan');
+            clearTimeout(_wlCartRenderTimer);
+            _wlCartRenderTimer = setTimeout(() => {
+                _wlCartInFlight.delete(productId);
+                render({ isTyping: true });
+            }, 520);
+        } else {
+            _wlCartInFlight.delete(productId);
+            render();
+        }
     } catch (err) {
+        _wlCartInFlight.delete(productId);
+        if (triggerBtn && window.WarlokMotion) {
+            window.WarlokMotion.morphButton(triggerBtn, 'idle');
+        }
         toast("Terjadi kendala jaringan saat menyimpan barang.");
     }
 }
 
-function render() {
+function render(opts = {}) {
+    clearTimeout(_wlCartRenderTimer);
+    _wlCartRenderTimer = null;
+
     const visStores = filteredStores();
     renderStoreCards();
     renderSelectedStoreBanner();
@@ -653,12 +721,23 @@ function render() {
         ? "Katalog Barang — " + labelToko + " (" + r.length + " produk)"
         : "Tidak ada produk ditemukan pada " + labelToko;
 
-    $("list").innerHTML = r.length ? r.map(productCard).join("") :
+    const listEl = $("list");
+    const nextHtml = r.length ? r.map(productCard).join("") :
         '<div class="md:col-span-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white p-8 text-center space-y-2">' +
             '<h4 class="text-base font-bold text-[#2C3E50]">Tidak ada barang pada filter ini</h4>' +
             '<p class="text-xs text-gray-500">Coba pilih Semua Warung, perbesar radius jarak, atau hapus kata kunci pencarian.</p>' +
             '<button type="button" id="widen" class="mt-2 px-4 py-2 rounded-xl bg-[#E74C3C] text-white text-xs font-bold cursor-pointer">Reset Filter & Tampilkan Semua</button>' +
         '</div>';
+
+    if (window.WarlokMotion && !opts.initial) {
+        window.WarlokMotion.flip(listEl, 'article.showcase-card', () => {
+            listEl.innerHTML = nextHtml;
+            window.WarlokMotion.refresh(listEl);
+        }, { isTyping: Boolean(opts.isTyping) });
+    } else {
+        listEl.innerHTML = nextHtml;
+        if (window.WarlokMotion) window.WarlokMotion.refresh(listEl);
+    }
 
     updateLeafletMap(visStores);
 
@@ -722,7 +801,7 @@ $("storeSearchInput").oninput = (e) => {
     S.storeQuery = e.target.value;
     $("clearStoreSearchBtn").classList.toggle("hidden", !S.storeQuery);
     $("clearStoreSearchBtn").classList.toggle("flex", Boolean(S.storeQuery));
-    render();
+    render({ isTyping: true });
 };
 
 $("clearStoreSearchBtn").onclick = () => {
@@ -730,28 +809,31 @@ $("clearStoreSearchBtn").onclick = () => {
     $("storeSearchInput").value = "";
     $("clearStoreSearchBtn").classList.add("hidden");
     $("clearStoreSearchBtn").classList.remove("flex");
-    render();
+    render({ isTyping: false });
 };
 
 $("slideLeftBtn").onclick = () => {
-    $("storeCards").scrollBy({ left: -520, behavior: "smooth" });
+    const behavior = (window.WarlokMotion && window.WarlokMotion.reducedMotion) ? "auto" : "smooth";
+    $("storeCards").scrollBy({ left: -520, behavior });
 };
 
 $("slideRightBtn").onclick = () => {
-    $("storeCards").scrollBy({ left: 520, behavior: "smooth" });
+    const behavior = (window.WarlokMotion && window.WarlokMotion.reducedMotion) ? "auto" : "smooth";
+    $("storeCards").scrollBy({ left: 520, behavior });
 };
 
 $("radius").onclick = (e) => {
     const b = e.target.closest("[data-r]");
     if (b) setRadius(+b.dataset.r);
 };
-$("q").oninput = (e) => { S.q = e.target.value; render(); };
+$("q").oninput = (e) => { S.q = e.target.value; render({ isTyping: true }); };
 $("cat").onchange = (e) => { S.cat = e.target.value; render(); };
 $("sort").onchange = (e) => { S.sort = e.target.value; render(); };
 $("onlyStock").onchange = (e) => { S.onlyStock = e.target.checked; render(); };
 $("onlyOpen").onchange = (e) => { S.onlyOpen = e.target.checked; render(); };
 
 $("loc").onclick = () => {
+    const flyDur = (window.WarlokMotion && window.WarlokMotion.reducedMotion) ? 0 : 0.6;
     if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
             (pos) => {
@@ -765,16 +847,16 @@ $("loc").onclick = () => {
                 userMarker.setLatLng([userPos.lat, userPos.lng]);
                 recalculateDistances();
                 render();
-                leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
+                leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: flyDur });
                 toast("Peta Leaflet disinkronkan ke titik lokasi kos sekitar kampus.");
             },
             () => {
-                leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
+                leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: flyDur });
                 toast("Titik lokasi kos sekitar Telkom University Bojongsoang aktif.");
             }
         );
     } else {
-        leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
+        leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: flyDur });
     }
 };
 
@@ -791,7 +873,7 @@ if (segEl) {
             ? "px-3 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
             : "px-3 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
         if (b.dataset.v === 'map') {
-            setTimeout(() => leafletMap.invalidateSize(), 150);
+            setTimeout(() => leafletMap.invalidateSize(), 220);
         }
     };
 }
@@ -838,7 +920,7 @@ $("list").onclick = (e) => {
         render();
     }
     if (b.dataset.a === "cart") {
-        tambahKeReservasi(id, false);
+        tambahKeReservasi(id, false, b);
     }
     // Poin 6: Pembelian Langsung Menggunakan Verifikasi 2 Tahap
     if (b.dataset.a === "buy") {
@@ -853,7 +935,7 @@ $("list").onclick = (e) => {
                 "<p>Estimasi Bayar: <b class='text-[#E74C3C]'>" + estTotal + "</b></p>",
             confirmText: "Ya, Lanjut ke Checkout Reservasi",
             onConfirm: function () {
-                tambahKeReservasi(id, true);
+                tambahKeReservasi(id, true, b);
             }
         });
     }
@@ -870,7 +952,7 @@ $("cmpgo").onclick = compare;
 $("cmpclr").onclick = () => { S.cmp = []; render(); };
 $("dclose").onclick = () => $("dlg").close();
 
-render();
+render({ initial: true });
 setTimeout(() => leafletMap.invalidateSize(), 200);
 </script>
 @endpush

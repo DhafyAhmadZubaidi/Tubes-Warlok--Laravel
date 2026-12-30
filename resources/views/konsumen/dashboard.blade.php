@@ -3,7 +3,7 @@
 @section('title', 'WarLok — Dashboard Konsumen')
 
 @section('content')
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+<div data-stagger class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
 
     <!-- CARD 1: KARTU DIGITAL KONSUMEN (COL-SPAN-4) -->
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between hover:shadow-lg transition-shadow">
@@ -13,7 +13,7 @@
                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Terverifikasi</span>
             </div>
 
-            <div class="rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg relative overflow-hidden">
+            <div data-tilt-card class="wl-vt-hero rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg relative overflow-hidden">
                 <div class="absolute -right-8 -bottom-8 w-40 h-40 rounded-full bg-white/5 pointer-events-none"></div>
                 <div class="flex justify-between items-start mb-6">
                     <div>
@@ -29,7 +29,7 @@
 
                 <div class="mb-4">
                     <p class="text-xs text-slate-300 font-medium mb-1">Total Transaksi Reservasi Selesai</p>
-                    <div class="text-2xl font-extrabold tracking-tight">Rp {{ number_format($totalBelanjaSelesai, 0, ',', '.') }}</div>
+                    <div data-roll class="text-2xl font-extrabold tracking-tight">Rp {{ number_format($totalBelanjaSelesai, 0, ',', '.') }}</div>
                     <div class="text-xs text-slate-300/90 font-medium mt-1 truncate">{{ $user->alamat ?? 'Sekitar Kampus' }}</div>
                 </div>
 
@@ -41,13 +41,13 @@
         </div>
 
         <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2.5">
-            <a href="{{ route('konsumen.showcase') }}" class="py-2.5 px-3 rounded-full bg-[#E74C3C] hover:bg-red-700 text-white font-bold text-xs text-center transition inline-flex items-center justify-center gap-1.5">
+            <a href="{{ route('konsumen.showcase') }}" data-magnetic class="py-2.5 px-3 rounded-full bg-[#E74C3C] hover:bg-red-700 text-white font-bold text-xs text-center transition inline-flex items-center justify-center gap-1.5">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
                 <span>Cari Barang</span>
             </a>
-            <a href="{{ route('konsumen.reservasi') }}" class="py-2.5 px-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition inline-flex items-center justify-center gap-1.5">
+            <a href="{{ route('konsumen.reservasi') }}" data-magnetic class="py-2.5 px-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition inline-flex items-center justify-center gap-1.5">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                 </svg>
@@ -61,13 +61,13 @@
         <div>
             <div class="flex items-center justify-between mb-2">
                 <h3 class="font-extrabold text-[#2C3E50] text-base">Reservasi Aktif Saya</h3>
-                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C]">
+                <span data-roll class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C]">
                     {{ $reservasiAktif->count() }} Tiket
                 </span>
             </div>
             <p class="text-xs text-slate-400 font-medium mb-4">Barang yang sedang dikunci & menunggu diambil di warung</p>
 
-            <div class="space-y-2.5">
+            <div data-stagger class="space-y-2.5">
                 @forelse($reservasiAktif->take(3) as $res)
                     <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
                         <div class="flex items-center justify-between">
@@ -110,7 +110,7 @@
                 </span>
             </div>
 
-            <div class="space-y-2.5">
+            <div data-stagger class="space-y-2.5">
                 @foreach($tokoTerdekat as $t)
                     <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                         <div>
@@ -135,7 +135,7 @@
             </div>
         </div>
 
-        <a href="{{ route('konsumen.showcase') }}" class="mt-4 w-full py-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition block">
+        <a href="{{ route('konsumen.showcase') }}" data-magnetic class="mt-4 w-full py-3 rounded-full bg-[#2C3E50] hover:bg-slate-700 text-white font-bold text-xs text-center transition block">
             Buka Showcase & Peta Radius
         </a>
     </section>
@@ -155,7 +155,7 @@
             </a>
         </div>
 
-        <div class="space-y-2.5">
+        <div data-stagger class="space-y-2.5">
             @forelse($riwayatReservasi as $item)
                 <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div>
@@ -189,7 +189,7 @@
                 </span>
             </div>
 
-            <div class="space-y-3 text-xs">
+            <div data-stagger class="space-y-3 text-xs">
                 @foreach($ulasanTerbaru as $rev)
                     <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
                         <div class="flex items-center justify-between font-bold">
@@ -208,7 +208,7 @@
             </div>
         </div>
 
-        <a href="{{ route('konsumen.ulasan') }}" class="mt-4 w-full py-3 rounded-full bg-[#E74C3C] hover:bg-red-700 text-white font-bold text-xs text-center transition block">
+        <a href="{{ route('konsumen.ulasan') }}" data-magnetic class="mt-4 w-full py-3 rounded-full bg-[#E74C3C] hover:bg-red-700 text-white font-bold text-xs text-center transition block">
             Tulis Ulasan & Voting Stok
         </a>
     </section>

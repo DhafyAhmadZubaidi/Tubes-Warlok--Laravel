@@ -6,7 +6,7 @@
 <section class="space-y-6">
 
     <!-- Header Khusus Merchant: Hanya Review Ulasan Konsumen Terhadap Toko Merchant Sendiri -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <span class="px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C] text-[11px] font-bold uppercase tracking-wider">
                 Mode Review Merchant
@@ -23,12 +23,12 @@
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-amber-400">
                         <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
                     </svg>
-                    <span class="text-lg font-extrabold text-amber-400">{{ number_format($avgRating, 1) }}</span>
+                    <span data-roll class="text-lg font-extrabold text-amber-400">{{ number_format($avgRating, 1) }}</span>
                 </div>
             </div>
             <div class="bg-white border border-gray-200 px-4 py-3 rounded-xl text-center">
                 <p class="text-[10px] uppercase text-gray-400 font-bold">Laporan Stok</p>
-                <p class="text-lg font-extrabold text-[#E74C3C]">{{ $laporanTidakAkurat }}</p>
+                <p data-roll class="text-lg font-extrabold text-[#E74C3C]">{{ $laporanTidakAkurat }}</p>
             </div>
         </div>
     </div>
@@ -36,7 +36,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
         <!-- Kolom Kiri (7 Col): Daftar Ulasan Konsumen Terhadap Toko Ini -->
-        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
+        <div data-stagger class="lg:col-span-7 bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
             <div>
                 <h3 class="text-base font-extrabold text-[#2C3E50]">Ulasan Konsumen Masuk ke {{ $store->nama_toko }} ({{ $reviews->count() }})</h3>
                 <p class="text-xs text-gray-500 mt-0.5">Merchant hanya dapat me-review dan menanggapi ulasan konsumen untuk tokonya sendiri.</p>
@@ -107,7 +107,7 @@
                 <p class="text-xs text-gray-500 mt-0.5">Rekap penilaian konsumen terhadap akurasi stok barang di {{ $store->nama_toko }}.</p>
             </div>
 
-            <div class="space-y-2.5 text-xs">
+            <div data-stagger class="space-y-2.5 text-xs">
                 @forelse($products as $prod)
                     <div class="p-3.5 bg-[#F5F5F5] rounded-xl flex items-center justify-between gap-3">
                         <div>

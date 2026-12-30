@@ -37,7 +37,7 @@
         </div>
     </div>
 
-    <div class="w-full max-w-2xl mx-auto space-y-5 my-6">
+    <div data-wl-reveal class="w-full max-w-2xl mx-auto space-y-5 my-6">
         <!-- Header -->
         <div class="bg-white p-6 rounded-2xl border border-gray-200 flex items-center gap-4 shadow-sm">
             <div class="w-12 h-12 rounded-2xl bg-[#E74C3C] text-white flex items-center justify-center shrink-0 shadow">
@@ -212,7 +212,7 @@
                     </div>
                 </div>
 
-                <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl transition cursor-pointer shadow-sm">
+                <button type="submit" data-magnetic class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl transition cursor-pointer shadow-sm">
                     Daftar & Aktifkan Akun Sekarang
                 </button>
             </form>
@@ -241,6 +241,7 @@
 
             if (role === 'merchant') {
                 merchantBox.classList.remove('hidden');
+                if (window.WarlokMotion) window.WarlokMotion.panelIn(merchantBox);
                 inputNamaToko.required = true;
                 labelNama.textContent = 'Nama Pengguna / Pemilik Toko';
                 labelAlamat.textContent = 'Alamat Lengkap Lokasi Toko';

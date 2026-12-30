@@ -6,7 +6,7 @@
 <section class="space-y-6">
 
     <!-- Header Profil & Pengaturan Role (Poin 7 & 8) -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <span class="px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C] text-[10px] font-extrabold uppercase tracking-wider">Pengaturan Akun</span>
             <h2 class="text-2xl font-extrabold text-[#2C3E50] mt-1.5">Profil, Identitas & Pengaturan Peran Akun</h2>
@@ -82,7 +82,7 @@
                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
 
-                <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
+                <button type="submit" data-magnetic class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
                     Simpan Pengaturan Profil & Role
                 </button>
             </form>

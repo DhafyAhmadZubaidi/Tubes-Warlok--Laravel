@@ -1,0 +1,800 @@
+/* ==========================================================================
+   WarLok Motion Design & Interaction System
+   Centralized motion tokens, transitions, accessibility & pointer effects.
+   Zero layout-breaking persistent transforms on sticky/fixed/Leaflet ancestors.
+   ========================================================================== */
+
+:root {
+    --wl-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --wl-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+    --wl-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+    --wl-dur-fast: 140ms;
+    --wl-dur-base: 240ms;
+    --wl-dur-layout: 320ms;
+    --wl-dur-enter: 380ms;
+    --wl-spot-color: rgba(231, 76, 60, 0.06);
+    --wl-spot-border: rgba(231, 76, 60, 0.22);
+    --wl-btt-bottom: 1.25rem;
+    --wl-btt-extra-bottom: 0px;
+    --wl-cmpbar-offset: 5rem;
+    --wl-toast-bottom: 4rem;
+    --wl-toast-right: 1.25rem;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+    :root {
+        /* Subtle physics spring (~3-4% overshoot, crisp settle) */
+        --wl-spring: linear(
+            0, 0.012, 0.048 2.2%, 0.188 5.2%, 0.431 9.1%,
+            0.736 14.5%, 0.905 18.8%, 0.996 23.2%, 1.036 27.6%,
+            1.045 31.4%, 1.036 36.2%, 1.016 43.1%, 1.003 51.2%,
+            0.997 62.5%, 1
+        );
+    }
+}
+
+html.dark {
+    --wl-spot-color: rgba(231, 76, 60, 0.11);
+    --wl-spot-border: rgba(255, 138, 126, 0.3);
+}
+
+/* --------------------------------------------------------------------------
+   16. Smooth Scrolling (Respects Reduced Motion)
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.wl-reduced-motion) {
+        scroll-behavior: smooth;
+    }
+}
+
+/* Accessible focus rings across Light & Dark mode */
+:is(a, button, select, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #E74C3C;
+    outline-offset: 2px;
+}
+
+/* Prevent horizontal jitter when rolling numbers update */
+[data-roll],
+.wl-rolling {
+    font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   1. Shared Element / MPA View Transitions API
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 210ms;
+        animation-timing-function: var(--wl-ease-out);
+    }
+
+    ::view-transition-group(wl-brand),
+    ::view-transition-group(wl-page-greeting),
+    ::view-transition-group(wl-hero-card),
+    ::view-transition-group(wl-section-header),
+    ::view-transition-group(wl-active-store-badge) {
+        animation-duration: 260ms;
+        animation-timing-function: var(--wl-ease-out);
+    }
+}
+
+/* Safe view-transition landmarks (never on <body>, <aside>, or Leaflet maps) */
+.wl-vt-brand {
+    view-transition-name: wl-brand;
+}
+
+.wl-vt-greeting {
+    view-transition-name: wl-page-greeting;
+}
+
+.wl-vt-hero {
+    view-transition-name: wl-hero-card;
+}
+
+.wl-vt-header {
+    view-transition-name: wl-section-header;
+}
+
+/* --------------------------------------------------------------------------
+   13. Sticky Header Enhancement (Scroll Elevation & Subtle Backdrop)
+   -------------------------------------------------------------------------- */
+header.sticky {
+    transition:
+        box-shadow var(--wl-dur-base) var(--wl-ease-out),
+        background-color var(--wl-dur-base) var(--wl-ease-out),
+        border-color var(--wl-dur-base) var(--wl-ease-out);
+}
+
+header.sticky.wl-header-scrolled {
+    background-color: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px -12px rgba(44, 62, 80, 0.16);
+    border-bottom-color: rgba(203, 213, 225, 0.9);
+}
+
+html.dark header.sticky.wl-header-scrolled {
+    background-color: rgba(30, 41, 59, 0.92) !important;
+    box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+    border-bottom-color: rgba(71, 85, 105, 0.85) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2 & 14. Spring Feedback & Unified Hover System
+   -------------------------------------------------------------------------- */
+.card-bubble {
+    transition:
+        box-shadow var(--wl-dur-base) var(--wl-ease-out),
+        border-color var(--wl-dur-base) var(--wl-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .card-bubble:hover {
+        box-shadow: 0 12px 28px -8px rgba(44, 62, 80, 0.12);
+        border-color: rgba(203, 213, 225, 0.95);
+    }
+
+    html.dark .card-bubble:hover {
+        box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.52);
+        border-color: #475569 !important;
+    }
+
+    aside nav a {
+        transition:
+            background-color var(--wl-dur-fast) var(--wl-ease-out),
+            color var(--wl-dur-fast) var(--wl-ease-out),
+            transform var(--wl-dur-base) var(--wl-spring);
+    }
+
+    aside nav a:hover {
+        transform: translateX(2px);
+    }
+
+    .wl-hover-row {
+        transition:
+            background-color var(--wl-dur-fast) var(--wl-ease-out),
+            border-color var(--wl-dur-fast) var(--wl-ease-out);
+    }
+
+    .showcase-card:hover {
+        box-shadow: 0 10px 26px -6px rgba(44, 62, 80, 0.12);
+        border-color: rgba(231, 76, 60, 0.35);
+    }
+
+    html.dark .showcase-card:hover {
+        box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.48);
+        border-color: rgba(255, 138, 126, 0.38) !important;
+    }
+
+    button.store-pill:hover {
+        box-shadow: 0 8px 20px -6px rgba(44, 62, 80, 0.12);
+    }
+
+    #radius button:hover,
+    [data-set-font]:hover {
+        transform: translateY(-1px);
+    }
+
+    /* Subtle lift on interactive primary buttons (excludes Leaflet & dense steppers) */
+    main button[type="submit"]:not(:disabled):not(.leaflet-container *),
+    main a.rounded-full:not(.leaflet-container *),
+    #cmpgo:not(:disabled) {
+        transition:
+            background-color var(--wl-dur-fast) var(--wl-ease-out),
+            border-color var(--wl-dur-fast) var(--wl-ease-out),
+            color var(--wl-dur-fast) var(--wl-ease-out),
+            box-shadow var(--wl-dur-base) var(--wl-ease-out),
+            transform var(--wl-dur-base) var(--wl-spring);
+    }
+
+    main a.rounded-full:hover,
+    main button[type="submit"]:not(:disabled):hover,
+    #cmpgo:not(:disabled):hover {
+        box-shadow: 0 6px 14px -6px rgba(44, 62, 80, 0.2);
+    }
+}
+
+/* Crisp spring press feedback for buttons on desktop and touch */
+button:not(:disabled):not(.leaflet-container *):active,
+aside nav a:active,
+[data-magnetic]:active {
+    transform: scale(0.97);
+    transition-duration: 90ms;
+}
+
+/* Spring pop for cart badges when quantity changes */
+@keyframes wl-badge-pop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.22); }
+    68% { transform: scale(0.96); }
+    100% { transform: scale(1); }
+}
+
+.wl-badge-pop {
+    animation: wl-badge-pop 340ms var(--wl-spring);
+}
+
+/* --------------------------------------------------------------------------
+   3. Button Morph Animation (Idle -> Loading -> Success)
+   -------------------------------------------------------------------------- */
+.wl-btn-morph {
+    position: relative;
+    overflow: hidden;
+    transition:
+        background-color var(--wl-dur-base) var(--wl-ease-out),
+        border-color var(--wl-dur-base) var(--wl-ease-out),
+        color var(--wl-dur-base) var(--wl-ease-out),
+        transform var(--wl-dur-base) var(--wl-spring),
+        opacity var(--wl-dur-fast) ease;
+}
+
+.wl-btn-morph[data-morph-state="loading"] {
+    pointer-events: none;
+    cursor: wait;
+    opacity: 0.92;
+}
+
+.wl-btn-morph[data-morph-state="success"] {
+    background-color: #059669 !important;
+    border-color: #059669 !important;
+    color: #FFFFFF !important;
+    pointer-events: none;
+}
+
+.wl-morph-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    animation: wl-morph-fade 180ms var(--wl-ease-out);
+}
+
+@keyframes wl-morph-fade {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.wl-spinner {
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-color: color-mix(in srgb, currentColor 30%, transparent);
+    border-top-color: currentColor;
+    border-radius: 9999px;
+    animation: wl-spin 650ms linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes wl-spin {
+    to { transform: rotate(360deg); }
+}
+
+.wl-check-svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+}
+
+.wl-check-path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: wl-check-draw 260ms var(--wl-ease-out) forwards;
+}
+
+@keyframes wl-check-draw {
+    to { stroke-dashoffset: 0; }
+}
+
+/* --------------------------------------------------------------------------
+   4 & 12. Stagger Entrance & Scroll Reveal (Progressive Enhancement)
+   Content stays visible if JS fails; only hidden once .wl-motion-ready runs.
+   -------------------------------------------------------------------------- */
+html.wl-motion-ready:not(.wl-reduced-motion) [data-wl-reveal]:not(.wl-revealed) {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+[data-wl-reveal] {
+    transition:
+        opacity var(--wl-dur-enter) var(--wl-ease-out),
+        transform var(--wl-dur-enter) var(--wl-ease-out);
+    transition-delay: var(--wl-stagger-delay, 0ms);
+}
+
+[data-wl-reveal].wl-revealed {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Once settled, clear transform so child stacking/focus/popups behave naturally */
+[data-wl-reveal].wl-reveal-done {
+    transform: none;
+    transition-delay: 0ms;
+}
+
+/* Keep border-collapse table rows opacity-only to prevent cross-browser glitches */
+tr[data-wl-reveal],
+html.wl-motion-ready:not(.wl-reduced-motion) tr[data-wl-reveal]:not(.wl-revealed) {
+    transform: none;
+}
+
+/* Merchant bar chart smooth entrance & height transition */
+#bar-0, #bar-1, #bar-2, #bar-3, #bar-4, #bar-5, #bar-6 {
+    transform-origin: bottom center;
+    transition:
+        height 420ms var(--wl-spring),
+        transform var(--wl-dur-base) var(--wl-spring),
+        opacity var(--wl-dur-fast) ease;
+}
+
+/* Target progress bar smooth fill */
+.wl-progress-fill {
+    transform-origin: left center;
+    transition: width 620ms var(--wl-ease-out);
+}
+
+/* Form / banner smooth reveal */
+@keyframes wl-panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.wl-panel-in {
+    animation: wl-panel-in 240ms var(--wl-ease-out);
+}
+
+@keyframes wl-panel-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.98);
+    }
+}
+
+.wl-panel-out {
+    animation: wl-panel-out 160ms var(--wl-ease-exit) forwards;
+    pointer-events: none;
+}
+
+/* Subtle highlight pulse when Merchant clicks Edit on a product row */
+@keyframes wl-edit-highlight {
+    0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(231, 76, 60, 0.14); }
+    100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+}
+
+.wl-edit-highlight {
+    animation: wl-edit-highlight 750ms var(--wl-ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   7 & 15. Native <dialog> Modals, Dropdown Menu, Toast & Flash Exit
+   -------------------------------------------------------------------------- */
+@keyframes wl-dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes wl-dialog-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+}
+
+@keyframes wl-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes wl-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+dialog[open] {
+    animation: wl-dialog-in 240ms var(--wl-spring);
+}
+
+dialog[open]::backdrop {
+    animation: wl-backdrop-in 200ms var(--wl-ease-out);
+}
+
+dialog.wl-dialog-closing {
+    animation: wl-dialog-out 150ms var(--wl-ease-exit) forwards;
+}
+
+dialog.wl-dialog-closing::backdrop {
+    animation: wl-backdrop-out 150ms var(--wl-ease-exit) forwards;
+}
+
+/* Profile Dropdown Menu */
+#topProfileDropdownMenu {
+    transform-origin: top right;
+}
+
+@keyframes wl-dropdown-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes wl-dropdown-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.97);
+    }
+}
+
+#topProfileDropdownMenu.wl-dropdown-in {
+    animation: wl-dropdown-in 200ms var(--wl-spring);
+}
+
+#topProfileDropdownMenu.wl-dropdown-out {
+    animation: wl-dropdown-out 130ms var(--wl-ease-exit) forwards;
+    pointer-events: none;
+}
+
+/* Flash Notification entrance & exit */
+.wl-flash-item {
+    animation: wl-panel-in 260ms var(--wl-ease-out);
+    transition:
+        opacity 180ms var(--wl-ease-exit),
+        transform 180ms var(--wl-ease-exit),
+        max-height 220ms var(--wl-ease-out),
+        margin 220ms var(--wl-ease-out),
+        padding 220ms var(--wl-ease-out);
+    overflow: hidden;
+}
+
+.wl-flash-item.wl-flash-closing {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+    max-height: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-width: 0 !important;
+}
+
+/* Consumer Showcase Compare Bar (#cmpbar) */
+#cmpbar {
+    transition: transform 320ms var(--wl-spring);
+}
+
+#cmpbar.translate-y-full {
+    transition: transform 200ms var(--wl-ease-exit);
+}
+
+/* Consumer Showcase Toast (#toast) — smooth entrance/exit & BTT coordination */
+#toast {
+    bottom: var(--wl-toast-bottom) !important;
+    right: var(--wl-toast-right) !important;
+    max-width: calc(100vw - var(--wl-toast-right) - 1rem);
+    transition:
+        bottom 240ms var(--wl-spring),
+        right 240ms var(--wl-spring);
+}
+
+#toast.wl-toast-in {
+    animation: wl-toast-in 240ms var(--wl-spring);
+}
+
+#toast.wl-toast-out {
+    animation: wl-toast-out 160ms var(--wl-ease-exit) forwards;
+}
+
+@keyframes wl-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes wl-toast-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+}
+
+/* Dynamic new-card enter during Showcase filtering (fast & non-blocking) */
+@keyframes wl-card-filter-in {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.wl-card-filter-in {
+    animation: wl-card-filter-in 190ms var(--wl-ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   10. Spotlight Card (Desktop pointer: fine, theme-safe pseudo-element)
+   -------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+    .wl-spotlight {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .wl-spotlight::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(
+            320px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+            var(--wl-spot-color),
+            transparent 70%
+        );
+        opacity: 0;
+        transition: opacity 220ms var(--wl-ease-out);
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .wl-spotlight:hover::before {
+        opacity: 1;
+    }
+
+    .wl-spotlight > :not(.absolute) {
+        position: relative;
+        z-index: 1;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   11. 3D Tilt Card (Desktop pointer: fine, ONLY 3 hero digital cards)
+   -------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+    [data-tilt-card] {
+        transform-style: preserve-3d;
+        transition:
+            transform 340ms var(--wl-ease-out),
+            box-shadow 260ms var(--wl-ease-out);
+    }
+
+    [data-tilt-card].wl-tilting {
+        transition: transform 90ms linear;
+        will-change: transform;
+    }
+
+    [data-tilt-card]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(
+            260px circle at var(--tilt-glare-x, 50%) var(--tilt-glare-y, 50%),
+            rgba(255, 255, 255, 0.14),
+            transparent 65%
+        );
+        opacity: 0;
+        transition: opacity 240ms var(--wl-ease-out);
+        pointer-events: none;
+    }
+
+    [data-tilt-card]:hover::after {
+        opacity: 1;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   9. Magnetic Button (Desktop pointer: fine, max ±3.5px)
+   -------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+    [data-magnetic] {
+        transition:
+            transform 260ms var(--wl-spring),
+            background-color var(--wl-dur-fast) var(--wl-ease-out),
+            border-color var(--wl-dur-fast) var(--wl-ease-out),
+            box-shadow var(--wl-dur-base) var(--wl-ease-out);
+    }
+
+    [data-magnetic].wl-magnet-active {
+        transition:
+            transform 80ms linear,
+            background-color var(--wl-dur-fast) var(--wl-ease-out),
+            border-color var(--wl-dur-fast) var(--wl-ease-out),
+            box-shadow var(--wl-dur-base) var(--wl-ease-out);
+    }
+}
+
+/* --------------------------------------------------------------------------
+   17. Global Back to Top Button (Coordinates with #cmpbar & #toast)
+   -------------------------------------------------------------------------- */
+#warlokBackToTop {
+    position: fixed;
+    right: 1.25rem;
+    bottom: calc(var(--wl-btt-bottom) + var(--wl-btt-extra-bottom, 0px));
+    z-index: 35;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    background-color: #2C3E50;
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 10px 24px -8px rgba(44, 62, 80, 0.45);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(14px) scale(0.88);
+    pointer-events: none;
+    transition:
+        opacity 220ms var(--wl-ease-out),
+        transform 280ms var(--wl-spring),
+        bottom 220ms var(--wl-ease-out),
+        background-color var(--wl-dur-fast) ease,
+        border-color var(--wl-dur-fast) ease;
+}
+
+#warlokBackToTop.wl-btt-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+#warlokBackToTop:hover {
+    background-color: #E74C3C;
+    border-color: rgba(255, 255, 255, 0.35);
+    transform: translateY(-2px) scale(1.04);
+}
+
+#warlokBackToTop:active {
+    transform: scale(0.94);
+}
+
+html.dark #warlokBackToTop {
+    background-color: #1E293B;
+    border-color: #475569;
+    box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.65);
+}
+
+html.dark #warlokBackToTop:hover {
+    background-color: #E74C3C;
+    border-color: #ff8a7e;
+}
+
+/* Coordinate Back-to-Top & Toast when Showcase #cmpbar is visible */
+html.wl-cmpbar-open {
+    --wl-btt-bottom: var(--wl-cmpbar-offset, 5rem);
+    --wl-toast-bottom: var(--wl-cmpbar-offset, 5rem);
+}
+
+html.wl-btt-shown {
+    --wl-toast-right: 4.75rem;
+}
+
+/* --------------------------------------------------------------------------
+   8. Reduced Motion Safeguard (Static & Dynamic Class)
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 120ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    [data-wl-reveal],
+    [data-wl-reveal]:not(.wl-revealed) {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    .wl-spotlight::before,
+    [data-tilt-card]::after {
+        display: none !important;
+    }
+
+    [data-tilt-card],
+    [data-magnetic],
+    aside nav a:hover,
+    .showcase-card:hover,
+    button.store-pill:hover,
+    #radius button:hover,
+    [data-set-font]:hover {
+        transform: none !important;
+    }
+
+    .animate-pulse {
+        animation: none !important;
+    }
+}
+
+html.wl-reduced-motion {
+    scroll-behavior: auto !important;
+}
+
+html.wl-reduced-motion *,
+html.wl-reduced-motion *::before,
+html.wl-reduced-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+}
+
+html.wl-reduced-motion [data-wl-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+html.wl-reduced-motion .wl-spotlight::before,
+html.wl-reduced-motion [data-tilt-card]::after {
+    display: none !important;
+}
+
+html.wl-reduced-motion [data-tilt-card],
+html.wl-reduced-motion [data-magnetic],
+html.wl-reduced-motion aside nav a:hover,
+html.wl-reduced-motion .showcase-card:hover,
+html.wl-reduced-motion button.store-pill:hover,
+html.wl-reduced-motion #radius button:hover,
+html.wl-reduced-motion [data-set-font]:hover {
+    transform: none !important;
+}
+
+html.wl-reduced-motion .animate-pulse {
+    animation: none !important;
+}

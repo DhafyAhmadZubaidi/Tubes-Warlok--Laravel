@@ -6,7 +6,7 @@
 <section class="space-y-6">
 
     <!-- Header Mengacu pada reservasi.html -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Daftar Antrean Reservasi Pick-Up — {{ $store->nama_toko }}</h2>
             <p class="text-sm text-gray-500">Pemilik toko dapat menerima atau menolak reservasi masuk, dan menandai pesanan selesai saat konsumen membayar di lokasi.</p>
@@ -37,7 +37,7 @@
     </div>
 
     <!-- Daftar Tiket Reservasi Masuk -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-3 text-xs">
+    <div data-stagger class="bg-white p-6 rounded-2xl border border-gray-200 space-y-3 text-xs">
         @forelse($reservations as $res)
             <div class="p-4 bg-[#F5F5F5] rounded-xl border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">

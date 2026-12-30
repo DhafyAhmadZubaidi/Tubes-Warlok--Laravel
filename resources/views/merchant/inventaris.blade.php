@@ -13,7 +13,7 @@
 <section class="space-y-6">
 
     <!-- Header Kelola Toko (Poin 5, 9, 10) -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <div class="flex flex-wrap items-center gap-2 mb-1">
                 <span class="px-2.5 py-0.5 rounded-full bg-[#fdecea] text-[#E74C3C] text-[10px] font-extrabold uppercase tracking-wider">Kelola Toko</span>
@@ -24,7 +24,7 @@
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Kelola Toko — {{ $store->nama_toko }}</h2>
             <p class="text-sm text-gray-500">Atur jam kerja operasional warung, titik koordinat peta akurat, serta kelola katalog produk beserta foto.</p>
         </div>
-        <button type="button" onclick="resetFormProduk()" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold rounded-xl cursor-pointer transition shrink-0 inline-flex items-center gap-1.5">
+        <button type="button" data-magnetic onclick="resetFormProduk()" class="px-4 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold rounded-xl cursor-pointer transition shrink-0 inline-flex items-center gap-1.5">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
@@ -109,7 +109,7 @@
                     <label class="block font-bold mb-1">Klik atau Geser Pin di Peta untuk Menentukan Lokasi Warung</label>
                     <div id="merchantMapPicker" class="border border-gray-300"></div>
                 </div>
-                <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition">
+                <button type="submit" data-magnetic class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition">
                     Simpan Jam Kerja & Lokasi Toko
                 </button>
             </div>
@@ -117,7 +117,7 @@
     </div>
 
     <!-- ================= PANEL 2: FORM TAMBAH / UPDATE PRODUK + HYBRID FOTO JPG / URL (POIN 10) ================= -->
-    <div id="panelFormProduk" class="bg-white p-6 rounded-2xl border border-gray-200">
+    <div id="panelFormProduk" class="scroll-mt-28 bg-white p-6 rounded-2xl border border-gray-200">
         <h3 id="judulFormProduk" class="text-base font-extrabold text-[#2C3E50] mb-4">Form Tambah / Update Produk Toko</h3>
 
         <form action="{{ route('merchant.inventaris.store') }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
@@ -225,7 +225,7 @@
                 <button type="button" id="btnBatalEdit" onclick="resetFormProduk()" class="hidden px-4 py-2.5 bg-gray-200 hover:bg-gray-300 text-[#2C3E50] font-bold rounded-xl cursor-pointer">
                     Batal Edit
                 </button>
-                <button type="submit" id="btnSubmitProduk" class="px-6 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
+                <button type="submit" id="btnSubmitProduk" data-magnetic class="px-6 py-2.5 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
                     Simpan Produk ke Toko
                 </button>
             </div>
@@ -249,7 +249,7 @@
                         <th class="py-3 px-2 text-right">AKSI</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody data-stagger class="divide-y divide-gray-100">
                     @forelse($products as $p)
                         @php
                             $pData = $p->toArray();
@@ -397,8 +397,13 @@ function showPreviewImage(src) {
 
 function switchFotoMode(mode) {
     const isUpload = mode === 'upload';
-    document.getElementById('boxFotoUpload').classList.toggle('hidden', !isUpload);
-    document.getElementById('boxFotoUrl').classList.toggle('hidden', isUpload);
+    const upBox = document.getElementById('boxFotoUpload');
+    const urlBox = document.getElementById('boxFotoUrl');
+    upBox.classList.toggle('hidden', !isUpload);
+    urlBox.classList.toggle('hidden', isUpload);
+    if (window.WarlokMotion) {
+        window.WarlokMotion.panelIn(isUpload ? upBox : urlBox);
+    }
     document.getElementById('tabFotoUpload').className = isUpload
         ? 'px-2 py-1 rounded-md bg-[#E74C3C] text-white cursor-pointer'
         : 'px-2 py-1 rounded-md text-[#2C3E50] cursor-pointer';
@@ -448,7 +453,11 @@ function isiFormEdit(p) {
     showPreviewImage(p.resolved_img || '');
     document.getElementById('btnSubmitProduk').textContent = 'Perbarui Data Produk';
     document.getElementById('btnBatalEdit').classList.remove('hidden');
-    document.getElementById('panelFormProduk').scrollIntoView({ behavior: 'smooth' });
+    const panel = document.getElementById('panelFormProduk');
+    panel.scrollIntoView({ behavior: (window.WarlokMotion && window.WarlokMotion.reducedMotion) ? 'auto' : 'smooth' });
+    panel.classList.remove('wl-edit-highlight');
+    void panel.offsetWidth;
+    panel.classList.add('wl-edit-highlight');
 }
 
 function resetFormProduk() {

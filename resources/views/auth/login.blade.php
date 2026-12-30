@@ -37,7 +37,7 @@
         </div>
     </div>
 
-    <div class="w-full max-w-md mx-auto space-y-5 my-6">
+    <div data-wl-reveal class="w-full max-w-md mx-auto space-y-5 my-6">
         <!-- Brand Header -->
         <div class="text-center space-y-2">
             <div class="w-14 h-14 rounded-2xl bg-[#E74C3C] text-white flex items-center justify-center mx-auto shadow-lg shadow-[#E74C3C]/25">
@@ -109,7 +109,7 @@
                     </label>
                 </div>
 
-                <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl transition cursor-pointer shadow-sm">
+                <button type="submit" data-magnetic class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl transition cursor-pointer shadow-sm">
                     Masuk Sekarang
                 </button>
             </form>

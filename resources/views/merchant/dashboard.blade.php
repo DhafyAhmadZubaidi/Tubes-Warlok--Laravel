@@ -11,7 +11,7 @@
 @endphp
 
 <!-- 3. BENTO GRID 3-COLUMN LAYOUT (Mengacu penuh pada dashboard.html) -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+<div data-stagger class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
 
     <!-- ================= CARD 1: STATUS WARLOK & TARGET (COL-SPAN-4) ================= -->
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between hover:shadow-lg transition-shadow">
@@ -28,7 +28,7 @@
             </div>
 
             <!-- DIGITAL MERCHANT CARD: DEEP ELEGANT NAVY BLUE -->
-            <div class="rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg shadow-[#2C3E50]/25 relative overflow-hidden">
+            <div data-tilt-card class="wl-vt-hero rounded-3xl p-6 bg-gradient-to-br from-[#2C3E50] via-[#243342] to-[#1A252F] text-white shadow-lg shadow-[#2C3E50]/25 relative overflow-hidden">
                 <div class="absolute -right-8 -bottom-8 w-40 h-40 rounded-full bg-white/5 pointer-events-none"></div>
                 <div class="absolute -right-2 -top-6 w-28 h-28 rounded-full bg-white/10 pointer-events-none"></div>
 
@@ -51,7 +51,7 @@
 
                 <div class="mb-4">
                     <p class="text-xs text-slate-300 font-medium mb-1">Capaian Omzet Digital</p>
-                    <div class="text-2xl font-extrabold tracking-tight">Rp {{ number_format($omzetSelesai, 0, ',', '.') }}</div>
+                    <div data-roll class="text-2xl font-extrabold tracking-tight">Rp {{ number_format($omzetSelesai, 0, ',', '.') }}</div>
                     <div class="text-xs text-slate-300/90 font-medium mt-0.5">
                         Target: Rp {{ number_format($store->target_bulanan, 0, ',', '.') }} ({{ $persenTarget }}%)
                     </div>
@@ -59,7 +59,7 @@
 
                 <!-- Progress bar -->
                 <div class="w-full bg-black/25 h-2 rounded-full overflow-hidden mb-4 p-0.5">
-                    <div class="bg-[#E74C3C] h-full rounded-full" style="width: {{ max(6, $persenTarget) }}%"></div>
+                    <div class="wl-progress-fill bg-[#E74C3C] h-full rounded-full" style="width: {{ max(6, $persenTarget) }}%"></div>
                 </div>
 
                 <div class="flex justify-between items-center text-[11px] font-semibold tracking-wider text-slate-300 pt-2 border-t border-white/10">
@@ -73,7 +73,7 @@
         <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between">
             <div>
                 <p class="text-xs font-semibold text-slate-500">Pendapatan Hari Ini</p>
-                <p class="text-xl font-extrabold text-[#2C3E50] tracking-tight mt-0.5">+Rp {{ number_format($pendapatanHariIni, 0, ',', '.') }}</p>
+                <p data-roll class="text-xl font-extrabold text-[#2C3E50] tracking-tight mt-0.5">+Rp {{ number_format($pendapatanHariIni, 0, ',', '.') }}</p>
             </div>
             <div class="flex items-center gap-1 bg-[#FDEAEA] text-[#E74C3C] px-3 py-1.5 rounded-full text-xs font-bold">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" viewBox="0 0 24 24">
@@ -99,7 +99,7 @@
             </div>
 
             <div class="flex items-baseline gap-2 mb-6">
-                <span id="angkaTren" class="text-3xl font-extrabold text-[#2C3E50] tracking-tight">1.428</span>
+                <span id="angkaTren" data-roll class="text-3xl font-extrabold text-[#2C3E50] tracking-tight">1.428</span>
                 <span id="labelTren" class="text-xs font-semibold text-slate-400">Pengunjung / Minggu</span>
             </div>
 
@@ -164,10 +164,10 @@
             <div class="bg-slate-50 border border-slate-200/70 rounded-3xl p-5 mb-4">
                 <div class="flex items-baseline justify-between">
                     <div>
-                        <span class="text-4xl font-extrabold tracking-tight text-[#2C3E50]">{{ $antreanReservasi->count() }}</span>
+                        <span data-roll class="text-4xl font-extrabold tracking-tight text-[#2C3E50]">{{ $antreanReservasi->count() }}</span>
                         <span class="text-base font-bold text-[#E74C3C] ml-1">Pesanan</span>
                     </div>
-                    <span class="text-xs font-bold text-slate-600 bg-white px-2.5 py-1 rounded-full border border-slate-200">
+                    <span data-roll class="text-xs font-bold text-slate-600 bg-white px-2.5 py-1 rounded-full border border-slate-200">
                         Est. Rp {{ number_format($estimasiAntrean, 0, ',', '.') }}
                     </span>
                 </div>
@@ -210,7 +210,7 @@
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="aksi" value="selesai">
-                    <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                    <button type="submit" data-magnetic class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
                             <polyline points="20 6 9 17 4 12"></polyline>
                         </svg>
@@ -244,7 +244,7 @@
                 </a>
             </div>
 
-            <div class="space-y-3">
+            <div data-stagger class="space-y-3">
                 @forelse($produkValidasi as $pv)
                     @php
                         $dilaporkanKosong = $pv->vote_kosong > $pv->vote_sesuai || (! $pv->is_aktif && $pv->vote_kosong > 0);
@@ -296,7 +296,7 @@
 
         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span>Diverifikasi melalui {{ $totalVotes }} voting mahasiswa sekitar kampus</span>
-            <span class="font-semibold text-[#2C3E50]">Skor Akurasi Warung: {{ $skorAkurasi }}%</span>
+            <span class="font-semibold text-[#2C3E50]">Skor Akurasi Warung: <span data-roll>{{ $skorAkurasi }}%</span></span>
         </div>
     </section>
 
@@ -317,7 +317,7 @@
 
             <div class="flex items-baseline justify-between mb-5">
                 <div>
-                    <span class="text-4xl font-extrabold tracking-tight text-[#E74C3C]">{{ $stokUrgent->count() }}</span>
+                    <span data-roll class="text-4xl font-extrabold tracking-tight text-[#E74C3C]">{{ $stokUrgent->count() }}</span>
                     <span class="text-lg font-bold text-[#2C3E50] ml-1.5">Barang Urgent</span>
                 </div>
                 <span class="text-xs font-semibold text-slate-400">Segera belanja ke grosir</span>
@@ -352,7 +352,7 @@
             </div>
         </div>
 
-        <a href="{{ route('merchant.inventaris') }}" class="w-full py-3 rounded-full bg-[#2C3E50] text-white font-bold text-xs hover:bg-[#1A252F] transition flex items-center justify-center gap-2">
+        <a href="{{ route('merchant.inventaris') }}" data-magnetic class="w-full py-3 rounded-full bg-[#2C3E50] text-white font-bold text-xs hover:bg-[#1A252F] transition flex items-center justify-center gap-2">
             <svg class="w-4 h-4 text-[#E74C3C]" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
                 <circle cx="9" cy="21" r="1"></circle>
                 <circle cx="20" cy="21" r="1"></circle>
@@ -379,12 +379,20 @@ function ubahPeriodeTren(mode) {
     if (mode === 'bulanan') {
         btnBulanan.className = 'px-3 py-1 rounded-full bg-[#E74C3C] text-white shadow-sm transition cursor-pointer';
         btnTahunan.className = 'px-3 py-1 rounded-full text-slate-500 hover:text-[#2C3E50] transition cursor-pointer';
-        angka.textContent = '1.428';
+        if (window.WarlokMotion) {
+            window.WarlokMotion.rollTo(angka, '1.428');
+        } else {
+            angka.textContent = '1.428';
+        }
         label.textContent = 'Pengunjung / Minggu';
     } else {
         btnTahunan.className = 'px-3 py-1 rounded-full bg-[#E74C3C] text-white shadow-sm transition cursor-pointer';
         btnBulanan.className = 'px-3 py-1 rounded-full text-slate-500 hover:text-[#2C3E50] transition cursor-pointer';
-        angka.textContent = '18.640';
+        if (window.WarlokMotion) {
+            window.WarlokMotion.rollTo(angka, '18.640');
+        } else {
+            angka.textContent = '18.640';
+        }
         label.textContent = 'Pengunjung / Tahun';
     }
 

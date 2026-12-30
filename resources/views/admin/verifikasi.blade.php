@@ -6,7 +6,7 @@
 <section class="space-y-6">
 
     <!-- Header Panel Admin: Kelola Akun & Pengaturan User Role (Poin 7) -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <span class="px-2.5 py-1 rounded-full bg-[#fdecea] text-[#E74C3C] text-[11px] font-bold uppercase tracking-wider">Manajemen Pengguna</span>
             <h2 class="text-2xl font-extrabold text-[#2C3E50] mt-2">Kelola Akun & Pengaturan User Role</h2>
@@ -14,25 +14,25 @@
         </div>
         <div class="bg-[#2C3E50] text-white px-4 py-3 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2">
             <span>Total Pengguna:</span>
-            <span class="bg-[#E74C3C] text-white px-2 py-0.5 rounded">{{ $stats['total_akun'] }} Akun</span>
+            <span data-roll class="bg-[#E74C3C] text-white px-2 py-0.5 rounded">{{ $stats['total_akun'] }} Akun</span>
         </div>
     </div>
 
     <!-- Ringkasan Statistik Pengguna -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+    <div data-stagger class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div data-spotlight class="bg-white p-5 rounded-2xl border border-gray-200">
             <p class="text-xs text-gray-400 font-bold uppercase">Merchant Terdaftar</p>
-            <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $stats['approved_merchant'] }}</p>
+            <p data-roll class="text-2xl font-extrabold text-emerald-600 mt-1">{{ $stats['approved_merchant'] }}</p>
             <p class="text-[11px] text-gray-500 mt-0.5">Mitra warung aktif</p>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+        <div data-spotlight class="bg-white p-5 rounded-2xl border border-gray-200">
             <p class="text-xs text-gray-400 font-bold uppercase">Konsumen Terdaftar</p>
-            <p class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['approved_konsumen'] }}</p>
+            <p data-roll class="text-2xl font-extrabold text-[#2C3E50] mt-1">{{ $stats['approved_konsumen'] }}</p>
             <p class="text-[11px] text-gray-500 mt-0.5">Mahasiswa & pembeli sekitar</p>
         </div>
-        <div class="bg-white p-5 rounded-2xl border border-gray-200">
+        <div data-spotlight class="bg-white p-5 rounded-2xl border border-gray-200">
             <p class="text-xs text-gray-400 font-bold uppercase">Akun Dinonaktifkan</p>
-            <p class="text-2xl font-extrabold text-[#E74C3C] mt-1">{{ $stats['rejected_total'] }}</p>
+            <p data-roll class="text-2xl font-extrabold text-[#E74C3C] mt-1">{{ $stats['rejected_total'] }}</p>
             <p class="text-[11px] text-gray-500 mt-0.5">Moderasi sistem</p>
         </div>
     </div>
@@ -67,7 +67,7 @@
     </div>
 
     <!-- Daftar Akun Pengguna & Form Edit User Role (Dengan 2-Verification) -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
+    <div data-stagger class="bg-white p-6 rounded-2xl border border-gray-200 space-y-4">
         <h3 class="text-base font-extrabold text-[#2C3E50]">Daftar Akun Terdaftar & Pengaturan Role</h3>
 
         @forelse($users as $u)

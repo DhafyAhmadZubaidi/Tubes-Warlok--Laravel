@@ -6,7 +6,7 @@
 <section class="space-y-6">
 
     <!-- Header Mengacu pada ulasan.html -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Ulasan Toko, Voting Ketersediaan & Laporan Stok</h2>
             <p class="text-sm text-gray-500">Pelaporan stok toko yang tidak akurat, voting ketersediaan barang oleh pengguna, serta ulasan dan rating pelayanan toko.</p>
@@ -22,7 +22,7 @@
 
         <!-- Kolom Kiri: Voting Ketersediaan Barang & Daftar Ulasan -->
         <div class="space-y-6">
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-3">
+            <div data-stagger class="bg-white p-6 rounded-2xl border border-gray-200 space-y-3">
                 <h3 class="text-base font-extrabold text-[#2C3E50]">Voting Ketersediaan Barang oleh Pengguna</h3>
                 <p class="text-xs text-gray-500">Apakah stok barang di warung sesuai dengan yang tertulis di aplikasi?</p>
 
@@ -60,7 +60,7 @@
             </div>
 
             <!-- Daftar Ulasan Komunitas -->
-            <div class="bg-white p-6 rounded-2xl border border-gray-200 space-y-3 text-xs">
+            <div data-stagger class="bg-white p-6 rounded-2xl border border-gray-200 space-y-3 text-xs">
                 <h3 class="text-base font-extrabold text-[#2C3E50]">Ulasan & Rating Pelayanan Toko</h3>
 
                 @forelse($reviews as $rev)
@@ -138,7 +138,7 @@
                               class="w-full p-3 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:bg-white focus:outline-none">{{ old('komentar') }}</textarea>
                 </div>
 
-                <button type="submit" class="w-full py-3 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
+                <button type="submit" data-magnetic class="w-full py-3 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
                     Kirim Ulasan / Laporan Stok
                 </button>
             </form>

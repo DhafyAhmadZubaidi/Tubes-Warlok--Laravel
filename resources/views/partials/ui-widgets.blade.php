@@ -164,7 +164,11 @@
     }
 
     window.openBantuanWarung = function () {
-        if (profileMenu) profileMenu.classList.add('hidden');
+        if (typeof window.wlCloseProfileDropdown === 'function') {
+            window.wlCloseProfileDropdown();
+        } else if (profileMenu) {
+            profileMenu.classList.add('hidden');
+        }
         const dlg = document.getElementById('bantuanModal');
         if (dlg) dlg.showModal();
     };
@@ -193,6 +197,9 @@
 
         cancelBtn.addEventListener('click', closeTwoStep);
         closeBtn.addEventListener('click', closeTwoStep);
+        modal.addEventListener('cancel', function () {
+            pendingCallback = null;
+        });
 
         confirmBtn.addEventListener('click', function () {
             if (!checkEl.checked) return;
@@ -263,3 +270,11 @@
     }
 })();
 </script>
+
+<!-- ================= TOMBOL BACK TO TOP GLOBAL ================= -->
+<button type="button" id="warlokBackToTop" aria-label="Kembali ke atas" aria-hidden="true" tabindex="-1" title="Kembali ke atas">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor" class="w-4 h-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" />
+    </svg>
+</button>
+<script src="{{ asset('js/warlok-motion.js') }}" defer></script>

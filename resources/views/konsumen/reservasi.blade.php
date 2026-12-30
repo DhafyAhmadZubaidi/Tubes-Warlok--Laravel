@@ -6,7 +6,7 @@
 <section class="space-y-6">
 
     <!-- Header Keranjang & Reservasi -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="wl-vt-header bg-white p-6 rounded-2xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Keranjang Reservasi & Pembelian Warung Lokal</h2>
             <p class="text-sm text-gray-500">Barang yang Anda pilih dari Showcase tersimpan di sini. Selesaikan checkout 2-tahap untuk mengunci stok sebelum diambil di warung.</p>
@@ -37,7 +37,7 @@
                     </p>
                 </div>
             </div>
-            <span class="text-sm font-extrabold text-[#E74C3C]">
+            <span data-roll class="text-sm font-extrabold text-[#E74C3C]">
                 Total: Rp {{ number_format($cartTotalHarga, 0, ',', '.') }}
             </span>
         </div>
@@ -211,11 +211,11 @@
                     </div>
                     <div class="flex justify-between">
                         <span class="text-gray-500">Total Kuantitas Barang</span>
-                        <span class="font-bold text-[#2C3E50]">{{ $cartTotalQty }} Barang</span>
+                        <span data-roll class="font-bold text-[#2C3E50]">{{ $cartTotalQty }} Barang</span>
                     </div>
                     <div class="pt-2 border-t border-gray-200 flex justify-between items-baseline">
                         <span class="font-bold text-[#2C3E50]">Estimasi Total Bayar</span>
-                        <span class="text-lg font-extrabold text-[#E74C3C]">Rp {{ number_format($cartTotalHarga, 0, ',', '.') }}</span>
+                        <span data-roll class="text-lg font-extrabold text-[#E74C3C]">Rp {{ number_format($cartTotalHarga, 0, ',', '.') }}</span>
                     </div>
                 </div>
 
@@ -242,7 +242,7 @@
                                 <option value="QRIS di Warung">QRIS di Warung</option>
                             </select>
                         </div>
-                        <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm inline-flex items-center justify-center gap-2">
+                        <button type="submit" data-magnetic class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm inline-flex items-center justify-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                             </svg>
@@ -262,7 +262,7 @@
                 <h3 class="text-base font-extrabold text-[#2C3E50]">Tiket Reservasi & Pesanan Pick-Up Saya</h3>
                 <p class="text-gray-500 mt-0.5">Tunjukkan kode tiket berikut saat mengambil dan membayar barang di kasir warung lokal.</p>
             </div>
-            <span class="px-3 py-1 rounded-full bg-slate-100 text-[#2C3E50] font-bold">
+            <span data-roll class="px-3 py-1 rounded-full bg-slate-100 text-[#2C3E50] font-bold">
                 {{ $reservations->count() }} Tiket Tercatat
             </span>
         </div>

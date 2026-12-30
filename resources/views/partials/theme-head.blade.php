@@ -149,3 +149,4 @@
         color: #F1F5F9 !important;
     }
 </style>
+<link rel="stylesheet" href="{{ asset('css/warlok-motion.css') }}">
