@@ -26,7 +26,11 @@
         'merchant' => 'Ringkasan performa, jam operasional, dan pengelolaan toko harian',
         default => 'Pilih warung lokal di sekitar kamu, belanja kebutuhan harian, dan reservasi ambil di tempat',
     };
-    $profilRoute = $currentUser->isMerchant() ? route('merchant.profil') : route('konsumen.profil');
+    $profilRoute = match ($currentUser->role) {
+        'admin' => route('admin.profil'),
+        'merchant' => route('merchant.profil'),
+        default => route('konsumen.profil'),
+    };
     $navCartQty = ($currentUser->isKonsumen() && \Illuminate\Support\Facades\Schema::hasTable('cart_items'))
         ? (int) $currentUser->cartItems()->sum('jumlah')
         : 0;
@@ -233,59 +237,53 @@
                     </a>
                 @endif
 
-                <!-- Foto Profil Pojok Kanan Atas (Dropdown Profil & Bantuan Warung untuk Semua User Kecuali Admin) -->
-                @if(! $currentUser->isAdmin())
-                    <div class="relative">
-                        <button type="button" id="topProfileDropdownBtn"
-                                class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[#F5F5F5] border border-gray-300 hover:border-[#E74C3C] cursor-pointer transition">
-                            @if($avatarUrl)
-                                <img src="{{ $avatarUrl }}" alt="{{ $currentUser->name }}" class="w-8 h-8 rounded-full object-cover border border-white">
-                            @else
-                                <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center text-xs font-extrabold">
-                                    {{ strtoupper(substr($currentUser->name, 0, 1)) }}
-                                </span>
+                <!-- Foto Profil Pojok Kanan Atas (Dropdown Profil & Keamanan untuk Semua Role) -->
+                <div class="relative">
+                    <button type="button" id="topProfileDropdownBtn"
+                            class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[#F5F5F5] border border-gray-300 hover:border-[#E74C3C] cursor-pointer transition">
+                        @if($avatarUrl)
+                            <img src="{{ $avatarUrl }}" alt="{{ $currentUser->name }}" class="w-8 h-8 rounded-full object-cover border border-white">
+                        @else
+                            <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center text-xs font-extrabold">
+                                {{ strtoupper(substr($currentUser->name, 0, 1)) }}
+                            </span>
+                        @endif
+                        <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[7.5rem] truncate">{{ $currentUser->name }}</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-500">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                        </svg>
+                    </button>
+
+                    <!-- Menu Dropdown Pojok Kanan Atas -->
+                    <div id="topProfileDropdownMenu"
+                         class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-gray-200 shadow-xl py-2 z-50 text-xs">
+                        <div class="px-4 py-3 border-b border-gray-100">
+                            <p class="font-extrabold text-sm text-[#2C3E50] truncate">{{ $currentUser->name }}</p>
+                            <p class="text-gray-500 truncate">{{ '@' . $currentUser->username }} &bull; {{ $currentUser->email }}</p>
+                            <span class="inline-block mt-1.5 px-2 py-0.5 rounded bg-[#fdecea] text-[#E74C3C] text-[10px] font-extrabold uppercase">
+                                Peran: {{ $currentUser->role }}
+                            </span>
+                        </div>
+
+                        <div class="py-1.5">
+                            <a href="{{ $profilRoute }}" class="px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                                </svg>
+                                <span>{{ $currentUser->isAdmin() ? 'Profil & Ganti Password Admin' : 'Profil, Identitas & Role Akun' }}</span>
+                            </a>
+
+                            @if(! $currentUser->isAdmin())
+                            <button type="button" onclick="openBantuanWarung()" class="w-full text-left px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold cursor-pointer transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
+                                </svg>
+                                <span>Bantuan Warung 24/7</span>
+                            </button>
                             @endif
-                            <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[7.5rem] truncate">{{ $currentUser->name }}</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-500">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                            </svg>
-                        </button>
-
-                        <!-- Menu Dropdown Pojok Kanan Atas -->
-                        <div id="topProfileDropdownMenu"
-                             class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-gray-200 shadow-xl py-2 z-50 text-xs">
-                            <div class="px-4 py-3 border-b border-gray-100">
-                                <p class="font-extrabold text-sm text-[#2C3E50] truncate">{{ $currentUser->name }}</p>
-                                <p class="text-gray-500 truncate">{{ '@' . $currentUser->username }} &bull; {{ $currentUser->email }}</p>
-                                <span class="inline-block mt-1.5 px-2 py-0.5 rounded bg-[#fdecea] text-[#E74C3C] text-[10px] font-extrabold uppercase">
-                                    Peran: {{ $currentUser->role }}
-                                </span>
-                            </div>
-
-                            <div class="py-1.5">
-                                <a href="{{ $profilRoute }}" class="px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold transition">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                                    </svg>
-                                    <span>Profil, Identitas & Role Akun</span>
-                                </a>
-
-                                <button type="button" onclick="openBantuanWarung()" class="w-full text-left px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold cursor-pointer transition">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
-                                    </svg>
-                                    <span>Bantuan Warung 24/7</span>
-                                </button>
-                            </div>
                         </div>
                     </div>
-                @else
-                    <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center" title="{{ $currentUser->name }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                        </svg>
-                    </span>
-                @endif
+                </div>
             </div>
         </header>
 

@@ -60,8 +60,21 @@
                                class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Password Baru (Opsional)</label>
+                        <label class="block font-bold mb-1">Password Saat Ini <span class="text-gray-400 font-normal">(wajib jika ganti email/password)</span></label>
+                        <input type="password" name="current_password" placeholder="Masukkan password saat ini"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold mb-1">Password Baru (Opsional, min. 8 karakter)</label>
                         <input type="password" name="password_baru" placeholder="Kosongkan jika tidak diganti"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Konfirmasi Password Baru</label>
+                        <input type="password" name="password_baru_confirmation" placeholder="Ulangi password baru"
                                class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                 </div>

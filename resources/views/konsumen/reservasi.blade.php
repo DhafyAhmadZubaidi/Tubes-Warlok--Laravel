@@ -126,7 +126,7 @@
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="jumlah" data-inc-input="{{ $item->id }}" value="{{ $item->jumlah + 1 }}">
-                                            <button type="submit" data-inc-btn="{{ $item->id }}" class="px-3 py-1.5 font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" {{ ($prod && $item->jumlah >= $prod->stok) ? 'disabled' : '' }}>+</button>
+                                            <button type="submit" data-inc-btn="{{ $item->id }}" class="px-3 py-1.5 font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" {{ ($prod && $item->jumlah >= min(50, $prod->stok)) ? 'disabled' : '' }}>+</button>
                                         </form>
                                     </div>
 
@@ -241,13 +241,16 @@
                     </div>
                     <div>
                         <label class="block font-bold mb-1">Metode Pembayaran</label>
-                        <select name="metode_bayar" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl font-semibold">
+                        <select id="checkoutAllMetodeSelect" name="metode_bayar" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl font-semibold">
                             <option value="Tunai / QRIS di Warung">Bayar di Warung (Tunai / QRIS Kasir)</option>
                             <option value="Bayar Tunai di Tempat">Bayar di Warung (Tunai di Tempat)</option>
                             <option value="QRIS di Warung">Bayar di Warung (QRIS Kasir)</option>
                             <option value="Bayar Online (Midtrans Snap)">Bayar Online (Midtrans Snap — QRIS / VA / E-Wallet)</option>
                         </select>
                     </div>
+                    <p id="checkoutAllMultiOnlineWarning" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                        Pembayaran online Midtrans hanya dapat diproses per warung. Gunakan tombol <b>Checkout Warung Ini</b> di masing-masing kartu warung, atau pilih metode Bayar di Warung.
+                    </p>
                     <p id="checkoutAllClosedWarning" class="{{ $hasClosedStoreInCart ? 'block' : 'hidden' }} text-[11px] font-semibold text-[#E74C3C] bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                         Ada warung di keranjang yang sedang tutup. Hapus barang dari warung tutup atau checkout per warung yang sedang buka.
                     </p>
@@ -294,7 +297,13 @@
                             <span class="bg-gray-200 text-gray-600 font-bold px-2.5 py-0.5 rounded">Dibatalkan</span>
                         @endif
 
-                        @if($res->isPaid() && $res->isOnlinePayment())
+                        @if($res->payment_status === 'paid_needs_refund')
+                            <span class="bg-orange-100 text-orange-800 border border-orange-200 font-bold px-2.5 py-0.5 rounded">Perlu Refund (Bayar Telat)</span>
+                        @elseif($res->payment_status === 'refunded')
+                            <span class="bg-slate-200 text-slate-700 font-bold px-2.5 py-0.5 rounded">Dana Dikembalikan (Refund)</span>
+                        @elseif($res->payment_status === 'disputed')
+                            <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Sengketa (Chargeback)</span>
+                        @elseif($res->isPaid() && $res->isOnlinePayment())
                             <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas Online</span>
                         @elseif($res->isPaid())
                             <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas di Warung</span>
@@ -341,7 +350,7 @@
                             </button>
                         @endif
 
-                        @if(! $res->isPaid())
+                        @if(! in_array($res->payment_status, ['paid', 'paid_needs_refund'], true))
                             <form action="{{ route('konsumen.reservasi.batal', $res) }}" method="POST"
                                   data-verify-title="Verifikasi Pembatalan Reservasi"
                                   data-verify-message="Tiket reservasi {{ $res->kode_reservasi }} akan dibatalkan dan kuota stok dikembalikan ke etalase warung."
@@ -490,13 +499,36 @@
         const hasClosedStore = Array.from(document.querySelectorAll('[data-cart-store-card]')).some(function (card) {
             return card.getAttribute('data-store-open') !== '1';
         });
-        const checkoutAllBtn = document.getElementById('checkoutAllBtn');
         const checkoutAllWarn = document.getElementById('checkoutAllClosedWarning');
-        if (checkoutAllBtn) checkoutAllBtn.disabled = hasClosedStore;
         if (checkoutAllWarn) {
             checkoutAllWarn.classList.toggle('hidden', !hasClosedStore);
             checkoutAllWarn.classList.toggle('block', hasClosedStore);
         }
+        syncCheckoutAllState();
+    }
+
+    function syncCheckoutAllState() {
+        const storeCards = Array.from(document.querySelectorAll('[data-cart-store-card]'));
+        const hasClosedStore = storeCards.some(function (card) {
+            return card.getAttribute('data-store-open') !== '1';
+        });
+        const metodeSelect = document.getElementById('checkoutAllMetodeSelect');
+        const isMultiStoreOnline = storeCards.length > 1 && metodeSelect && metodeSelect.value === 'Bayar Online (Midtrans Snap)';
+        const multiWarn = document.getElementById('checkoutAllMultiOnlineWarning');
+        if (multiWarn) {
+            multiWarn.classList.toggle('hidden', !isMultiStoreOnline);
+            multiWarn.classList.toggle('block', isMultiStoreOnline);
+        }
+        const checkoutAllBtn = document.getElementById('checkoutAllBtn');
+        if (checkoutAllBtn) {
+            checkoutAllBtn.disabled = hasClosedStore || isMultiStoreOnline;
+        }
+    }
+
+    const checkoutAllMetodeSelect = document.getElementById('checkoutAllMetodeSelect');
+    if (checkoutAllMetodeSelect) {
+        checkoutAllMetodeSelect.addEventListener('change', syncCheckoutAllState);
+        syncCheckoutAllState();
     }
 
     function setRowLoading(itemId, isLoading) {
@@ -604,7 +636,7 @@
             });
             const payload = await res.json();
             showToast(payload.message || 'Status pembayaran diperiksa.', !payload.ok && payload.payment_status !== 'pending_payment');
-            if (reloadAfter && (payload.payment_status === 'paid' || payload.payment_status === 'expired' || payload.payment_status === 'failed')) {
+            if (reloadAfter && ['paid', 'expired', 'failed', 'paid_needs_refund', 'refunded', 'disputed'].includes(payload.payment_status)) {
                 setTimeout(function () { window.location.reload(); }, 900);
             }
         } catch (err) {

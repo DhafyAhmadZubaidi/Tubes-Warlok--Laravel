@@ -115,14 +115,6 @@
                 </a>
             </div>
         </div>
-
-        <!-- Info Akun Login -->
-        <div class="bg-[#2C3E50] text-white p-4 rounded-2xl text-[11px] space-y-1.5 shadow-sm">
-            <p class="font-bold text-[#ff8a7e] uppercase tracking-wider">Daftar Akun Login:</p>
-            <p>Admin: username <code class="bg-white/15 px-1.5 py-0.5 rounded">admin</code> | password <code class="bg-white/15 px-1.5 py-0.5 rounded">WarlokPro123</code></p>
-            <p>Konsumen: username <code class="bg-white/15 px-1.5 py-0.5 rounded">Dhafy</code> | password <code class="bg-white/15 px-1.5 py-0.5 rounded">12345678</code></p>
-            <p>Merchant: <code class="bg-white/15 px-1.5 py-0.5 rounded">warungberkah</code> / <code class="bg-white/15 px-1.5 py-0.5 rounded">kiosmajujaya</code> / <code class="bg-white/15 px-1.5 py-0.5 rounded">sembakomandiri</code> | password <code class="bg-white/15 px-1.5 py-0.5 rounded">12345678</code></p>
-        </div>
     </div>
 
     <div></div>

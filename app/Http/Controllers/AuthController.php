@@ -82,15 +82,15 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
             'alamat' => ['required', 'string', 'max:255'],
             'no_identitas' => ['required', 'string', 'max:100'],
         ];
 
         if ($request->input('role') === 'merchant') {
             $rules['nama_toko'] = ['required', 'string', 'max:255'];
-            $rules['jam_buka'] = ['nullable', 'string', 'max:10'];
-            $rules['jam_tutup'] = ['nullable', 'string', 'max:10'];
+            $rules['jam_buka'] = ['nullable', 'date_format:H:i'];
+            $rules['jam_tutup'] = ['nullable', 'date_format:H:i'];
         }
 
         $validated = $request->validate($rules);
@@ -118,7 +118,7 @@ class AuthController extends Controller
                 'latitude' => $lat,
                 'longitude' => $lng,
                 'nomor_legalitas' => $validated['no_identitas'],
-                'jarak_meter' => rand(120, 650),
+                'jarak_meter' => Store::calculateDistanceMeters($lat, $lng),
                 'sudut_peta' => rand(20, 340),
                 'is_buka' => true,
                 'jam_buka' => $validated['jam_buka'] ?? '07:00',

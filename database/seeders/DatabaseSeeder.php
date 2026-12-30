@@ -21,6 +21,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+        if (Schema::hasTable('product_votes')) {
+            DB::table('product_votes')->truncate();
+        }
         if (Schema::hasTable('cart_items')) {
             CartItem::truncate();
         }
@@ -216,6 +219,9 @@ class DatabaseSeeder extends Seeder
             'total_harga' => 28000,
             'durasi_menit' => 30,
             'metode_bayar' => 'Bayar Tunai di Tempat',
+            'payment_status' => 'paid',
+            'paid_at' => now()->subMinutes(45),
+            'completed_at' => now()->subMinutes(45),
             'status' => 'completed',
             'batas_ambil' => now()->subHour(),
         ]);

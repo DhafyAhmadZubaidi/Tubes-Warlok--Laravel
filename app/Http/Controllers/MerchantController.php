@@ -6,22 +6,21 @@ use App\Models\Product;
 use App\Models\Reservation;
 use App\Models\Review;
 use App\Models\Store;
+use App\Services\MidtransPaymentService;
 use App\Services\ReservationExpirationService;
+use App\Support\SafeImageUpload;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MerchantController extends Controller
 {
-    private const CAMPUS_LAT = -6.9733;
-    private const CAMPUS_LNG = 107.6305;
-
     private function currentStore(): Store
     {
         $user = Auth::user();
@@ -30,12 +29,11 @@ class MerchantController extends Controller
             ['user_id' => $user->id],
             [
                 'nama_toko' => 'Warung ' . $user->name,
-                'alamat_koordinat' => $user->alamat ?? 'Sekitar Kampus Telkom University',
+                'alamat_koordinat' => $user->alamat ?: 'Jl. Telekomunikasi Bojongsoang',
                 'latitude' => -6.9740,
                 'longitude' => 107.6308,
-                'nomor_legalitas' => $user->no_identitas ?? 'NIB-TERDAFTAR',
-                'jarak_meter' => 200,
-                'sudut_peta' => 60,
+                'nomor_legalitas' => $user->no_identitas ?: 'NIB-AUTO',
+                'sudut_peta' => 45,
                 'is_buka' => true,
                 'jam_buka' => '07:00',
                 'jam_tutup' => '22:00',
@@ -45,31 +43,91 @@ class MerchantController extends Controller
         );
     }
 
-    private function calculateDistanceMeters(float $lat, float $lng): int
-    {
-        $earthRadius = 6371000;
-        $dLat = deg2rad($lat - self::CAMPUS_LAT);
-        $dLng = deg2rad($lng - self::CAMPUS_LNG);
-        $a = sin($dLat / 2) * sin($dLat / 2)
-            + cos(deg2rad(self::CAMPUS_LAT)) * cos(deg2rad($lat))
-            * sin($dLng / 2) * sin($dLng / 2);
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-        return max(20, (int) round($earthRadius * $c));
-    }
-
     public function dashboard(): View
     {
         $store = $this->currentStore();
         app(ReservationExpirationService::class)->expireOverdue(storeId: $store->id);
 
-        $omzetSelesai = Reservation::where('store_id', $store->id)
+        $now = now();
+        $monthStart = $now->copy()->startOfMonth();
+        $monthEnd = $now->copy()->endOfMonth();
+
+        // Scope monthly omzet to current month using completed_at (fallback updated_at for legacy rows).
+        $omzetSelesai = (int) Reservation::where('store_id', $store->id)
             ->where('status', 'completed')
+            ->where(function ($q) use ($monthStart, $monthEnd) {
+                $q->whereBetween('completed_at', [$monthStart, $monthEnd])
+                    ->orWhere(function ($q2) use ($monthStart, $monthEnd) {
+                        $q2->whereNull('completed_at')
+                            ->whereBetween('updated_at', [$monthStart, $monthEnd]);
+                    });
+            })
             ->sum('total_harga');
 
-        $pendapatanHariIni = Reservation::where('store_id', $store->id)
+        $todayStart = $now->copy()->startOfDay();
+        $todayEnd = $now->copy()->endOfDay();
+
+        $pendapatanHariIni = (int) Reservation::where('store_id', $store->id)
             ->where('status', 'completed')
-            ->whereDate('updated_at', today())
+            ->where(function ($q) use ($todayStart, $todayEnd) {
+                $q->whereBetween('completed_at', [$todayStart, $todayEnd])
+                    ->orWhere(function ($q2) use ($todayStart, $todayEnd) {
+                        $q2->whereNull('completed_at')
+                            ->whereBetween('updated_at', [$todayStart, $todayEnd]);
+                    });
+            })
             ->sum('total_harga');
+
+        $yesterdayStart = $now->copy()->subDay()->startOfDay();
+        $yesterdayEnd = $now->copy()->subDay()->endOfDay();
+        $pendapatanKemarin = (int) Reservation::where('store_id', $store->id)
+            ->where('status', 'completed')
+            ->where(function ($q) use ($yesterdayStart, $yesterdayEnd) {
+                $q->whereBetween('completed_at', [$yesterdayStart, $yesterdayEnd])
+                    ->orWhere(function ($q2) use ($yesterdayStart, $yesterdayEnd) {
+                        $q2->whereNull('completed_at')
+                            ->whereBetween('updated_at', [$yesterdayStart, $yesterdayEnd]);
+                    });
+            })
+            ->sum('total_harga');
+
+        $pertumbuhanHarian = $pendapatanKemarin > 0
+            ? round((($pendapatanHariIni - $pendapatanKemarin) / $pendapatanKemarin) * 100, 1)
+            : ($pendapatanHariIni > 0 ? 100.0 : 0.0);
+
+        // Real 7-day reservation activity trend from database (replaces static placeholder bars).
+        $dayLabels = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+        $dayFullNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $trendHarian = [];
+        $maxCount = 0;
+
+        for ($i = 6; $i >= 0; $i--) {
+            $day = $now->copy()->subDays($i);
+            $count = Reservation::where('store_id', $store->id)
+                ->whereBetween('created_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->count();
+            if ($count > $maxCount) {
+                $maxCount = $count;
+            }
+            $trendHarian[] = [
+                'label' => $dayLabels[$day->dayOfWeek],
+                'day_name' => $dayFullNames[$day->dayOfWeek],
+                'date' => $day->format('d M'),
+                'count' => $count,
+            ];
+        }
+
+        $peakDayName = '-';
+        foreach ($trendHarian as &$entry) {
+            $entry['height_pct'] = $maxCount > 0 ? max(12, (int) round(($entry['count'] / $maxCount) * 92)) : 12;
+            $entry['is_peak'] = $maxCount > 0 && $entry['count'] === $maxCount;
+            if ($entry['is_peak']) {
+                $peakDayName = $entry['day_name'] . ' (' . $entry['count'] . ' reservasi)';
+            }
+        }
+        unset($entry);
+
+        $totalReservasi7Hari = array_sum(array_column($trendHarian, 'count'));
 
         $antreanReservasi = Reservation::with(['user', 'product'])
             ->where('store_id', $store->id)
@@ -104,6 +162,10 @@ class MerchantController extends Controller
             'store',
             'omzetSelesai',
             'pendapatanHariIni',
+            'pertumbuhanHarian',
+            'trendHarian',
+            'totalReservasi7Hari',
+            'peakDayName',
             'antreanReservasi',
             'estimasiAntrean',
             'stokUrgent',
@@ -120,12 +182,10 @@ class MerchantController extends Controller
         $store->update(['is_buka' => ! $store->is_buka]);
 
         $status = $store->is_buka ? 'BUKA' : 'TUTUP';
+
         return back()->with('success', "Status operasional {$store->nama_toko} diubah menjadi {$status}.");
     }
 
-    /**
-     * Poin 5 & Poin 9: Halaman Kelola Toko (Pengaturan Jam Kerja, Lokasi Peta Leaflet & Master Produk)
-     */
     public function inventaris(): View
     {
         $store = $this->currentStore();
@@ -143,23 +203,21 @@ class MerchantController extends Controller
             'alamat_koordinat' => ['required', 'string', 'max:255'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'jam_buka' => ['required', 'string', 'max:10'],
-            'jam_tutup' => ['required', 'string', 'max:10'],
-            'hari_operasional' => ['required', 'string', 'max:100'],
+            'jam_buka' => ['required', 'date_format:H:i'],
+            'jam_tutup' => ['required', 'date_format:H:i'],
+            'hari_operasional' => ['required', 'string', Rule::in(Store::HARI_OPERASIONAL_OPTIONS)],
             'is_buka' => ['nullable', 'boolean'],
             'target_bulanan' => ['nullable', 'integer', 'min:100000'],
         ]);
 
         $lat = (float) $validated['latitude'];
         $lng = (float) $validated['longitude'];
-        $jarak = $this->calculateDistanceMeters($lat, $lng);
 
         $store->update([
             'nama_toko' => $validated['nama_toko'],
             'alamat_koordinat' => $validated['alamat_koordinat'],
             'latitude' => $lat,
             'longitude' => $lng,
-            'jarak_meter' => $jarak,
             'jam_buka' => $validated['jam_buka'],
             'jam_tutup' => $validated['jam_tutup'],
             'hari_operasional' => $validated['hari_operasional'],
@@ -170,9 +228,6 @@ class MerchantController extends Controller
         return back()->with('success', "Pengaturan jam kerja ({$store->jamKerjaLabel()}) dan titik lokasi peta {$store->nama_toko} berhasil disimpan.");
     }
 
-    /**
-     * Poin 10: Tambah / Update Produk dengan dukungan Upload File Foto JPG/PNG ATAU Link URL Gambar.
-     */
     public function storeProduk(Request $request): RedirectResponse
     {
         $store = $this->currentStore();
@@ -183,53 +238,61 @@ class MerchantController extends Controller
             'nama_produk' => ['required', 'string', 'max:255'],
             'kategori' => ['required', 'string', 'max:100'],
             'satuan' => ['required', 'string', 'max:100'],
-            'harga' => ['required', 'integer', 'min:100'],
-            'stok' => ['required', 'integer', 'min:0'],
-            'stok_minimum' => ['nullable', 'integer', 'min:1'],
-            'foto_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'foto_url' => ['nullable', 'url', 'max:500'],
-            'gambar_katalog' => ['nullable', 'string', 'max:255'],
+            'harga' => ['required', 'integer', 'min:100', 'max:50000000'],
+            'stok' => ['required', 'integer', 'min:0', 'max:100000'],
+            'stok_minimum' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'foto_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:4096'],
+            'foto_url' => ['nullable', 'url:http,https', 'max:500'],
+            'gambar_katalog' => ['nullable', 'string', Rule::in(Product::CATALOG_IMAGES)],
         ]);
+
+        $existingProduct = ! empty($validated['product_id'])
+            ? Product::where('store_id', $store->id)->findOrFail($validated['product_id'])
+            : null;
 
         $gambarValue = null;
 
         if ($request->hasFile('foto_file')) {
-            $uploadDir = public_path('uploads/products');
-            if (! File::exists($uploadDir)) {
-                File::makeDirectory($uploadDir, 0755, true);
-            }
-            $file = $request->file('foto_file');
-            $filename = 'prd_' . $store->id . '_' . time() . '_' . Str::random(5) . '.' . $file->getClientOriginalExtension();
-            $file->move($uploadDir, $filename);
-            $gambarValue = 'uploads/products/' . $filename;
+            $gambarValue = SafeImageUpload::store(
+                $request->file('foto_file'),
+                'products',
+                'prd_' . $store->id,
+                $existingProduct?->gambar
+            );
         } elseif (! empty($validated['foto_url'])) {
+            SafeImageUpload::delete($existingProduct?->gambar);
             $gambarValue = trim($validated['foto_url']);
         } elseif (! empty($validated['gambar_katalog'])) {
+            SafeImageUpload::delete($existingProduct?->gambar);
             $gambarValue = $validated['gambar_katalog'];
         }
 
-        if (! empty($validated['product_id'])) {
-            $product = Product::where('store_id', $store->id)->findOrFail($validated['product_id']);
-            $product->update([
-                'sku' => $validated['sku'] ?: $product->sku,
+        if ($existingProduct !== null) {
+            // Preserve merchant manual toggle state unless stock drops to 0 or restocks from 0.
+            $nextActive = $validated['stok'] === 0
+                ? false
+                : ($existingProduct->stok === 0 ? true : $existingProduct->is_aktif);
+
+            $existingProduct->update([
+                'sku' => ! empty($validated['sku']) ? strtoupper($validated['sku']) : $existingProduct->sku,
                 'nama_produk' => $validated['nama_produk'],
                 'kategori' => $validated['kategori'],
                 'satuan' => $validated['satuan'],
                 'harga' => $validated['harga'],
                 'stok' => $validated['stok'],
-                'stok_minimum' => $validated['stok_minimum'] ?? $product->stok_minimum,
-                'gambar' => $gambarValue !== null ? $gambarValue : $product->gambar,
-                'is_aktif' => $validated['stok'] > 0,
+                'stok_minimum' => $validated['stok_minimum'] ?? $existingProduct->stok_minimum,
+                'gambar' => $gambarValue !== null ? $gambarValue : $existingProduct->gambar,
+                'is_aktif' => $nextActive,
             ]);
 
             return redirect()
                 ->route('merchant.inventaris')
-                ->with('success', "Produk {$product->nama_produk} berhasil diperbarui.");
+                ->with('success', "Produk {$existingProduct->nama_produk} berhasil diperbarui.");
         }
 
         $sku = ! empty($validated['sku'])
             ? strtoupper($validated['sku'])
-            : strtoupper(Str::substr(preg_replace('/[^A-Za-z]/', '', $validated['nama_produk']), 0, 3) ?: 'PRD') . '-' . rand(100, 999);
+            : strtoupper(Str::substr(preg_replace('/[^A-Za-z]/', '', $validated['nama_produk']), 0, 3) ?: 'PRD') . '-' . random_int(100, 999);
 
         Product::create([
             'store_id' => $store->id,
@@ -262,6 +325,7 @@ class MerchantController extends Controller
         ]);
 
         $label = $product->is_aktif ? 'Aktif (Tersedia)' : 'Nonaktif (Habis)';
+
         return back()->with('success', "Status {$product->nama_produk} diubah menjadi {$label}.");
     }
 
@@ -280,7 +344,9 @@ class MerchantController extends Controller
         }
 
         $nama = $product->nama_produk;
+        $gambar = $product->gambar;
         $product->delete();
+        SafeImageUpload::delete($gambar);
 
         return back()->with('success', "Produk {$nama} berhasil dihapus dari toko.");
     }
@@ -313,7 +379,7 @@ class MerchantController extends Controller
         return view('merchant.reservasi', compact('store', 'reservations', 'filterStatus', 'counts'));
     }
 
-    public function updateReservasi(Request $request, Reservation $reservation): RedirectResponse
+    public function updateReservasi(Request $request, Reservation $reservation, MidtransPaymentService $midtrans): RedirectResponse
     {
         $store = $this->currentStore();
 
@@ -325,7 +391,9 @@ class MerchantController extends Controller
             'aksi' => ['required', 'in:terima,selesai,tolak'],
         ]);
 
-        $result = DB::transaction(function () use ($reservation, $store, $validated): array {
+        $cancelOrderId = null;
+
+        $result = DB::transaction(function () use ($reservation, $store, $validated, &$cancelOrderId): array {
             $locked = Reservation::whereKey($reservation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -350,6 +418,7 @@ class MerchantController extends Controller
                 }
 
                 $locked->update(['status' => 'ready']);
+
                 return [
                     'success' => "Reservasi {$locked->kode_reservasi} diterima dan stok dikunci untuk pembeli.",
                     'error' => null,
@@ -371,14 +440,19 @@ class MerchantController extends Controller
                     ];
                 }
 
-                $updateData = ['status' => 'completed'];
+                $now = now();
+                $updateData = [
+                    'status' => 'completed',
+                    'completed_at' => $now,
+                ];
                 if (! $locked->isPaid()) {
                     $updateData['payment_status'] = 'paid';
-                    $updateData['paid_at'] = now();
+                    $updateData['paid_at'] = $now;
                     $updateData['payment_type'] = $locked->payment_type ?: 'bayar_di_warung';
                 }
 
                 $locked->update($updateData);
+
                 return [
                     'success' => "Pesanan {$locked->kode_reservasi} selesai diambil dan transaksi dinyatakan lunas.",
                     'error' => null,
@@ -386,15 +460,52 @@ class MerchantController extends Controller
             }
 
             if ($validated['aksi'] === 'tolak' && in_array($locked->status, ['pending', 'ready'], true)) {
-                $updateData = ['status' => 'rejected'];
-                if ($locked->payment_status === 'pending_payment') {
-                    $updateData['payment_status'] = 'failed';
+                // Block unrefunded merchant rejection of already-paid online orders.
+                if ($locked->isOnlinePayment() && $locked->isPaid()) {
+                    return [
+                        'success' => null,
+                        'error' => "Reservasi online {$locked->kode_reservasi} sudah lunas dibayar dan tidak dapat ditolak langsung tanpa proses pengembalian dana (refund).",
+                    ];
                 }
-                $locked->update($updateData);
+
+                if ($locked->payment_status === 'pending_payment' && ! empty($locked->midtrans_order_id)) {
+                    $siblings = Reservation::where('midtrans_order_id', $locked->midtrans_order_id)
+                        ->where('store_id', $store->id)
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+
+                    $productIds = $siblings->pluck('product_id')->unique()->sort()->values();
+                    $products = Product::whereIn('id', $productIds)
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                    foreach ($siblings as $item) {
+                        if (in_array($item->status, ['pending', 'ready'], true) && $item->payment_status === 'pending_payment') {
+                            $item->update([
+                                'status' => 'rejected',
+                                'payment_status' => 'failed',
+                            ]);
+                            $products->get($item->product_id)?->increment('stok', $item->jumlah);
+                        }
+                    }
+
+                    $cancelOrderId = $locked->midtrans_order_id;
+
+                    return [
+                        'success' => "Order online {$locked->midtrans_order_id} ditolak dan stok telah dikembalikan.",
+                        'error' => null,
+                    ];
+                }
+
+                $locked->update(['status' => 'rejected']);
                 Product::whereKey($locked->product_id)
                     ->lockForUpdate()
                     ->first()
                     ?->increment('stok', $locked->jumlah);
+
                 return [
                     'success' => "Reservasi {$locked->kode_reservasi} ditolak dan stok telah dikembalikan.",
                     'error' => null,
@@ -406,6 +517,10 @@ class MerchantController extends Controller
                 'error' => "Transisi status untuk reservasi {$locked->kode_reservasi} tidak valid.",
             ];
         });
+
+        if ($cancelOrderId !== null) {
+            $midtrans->cancelOrExpireTransaction($cancelOrderId);
+        }
 
         if ($result['error'] !== null) {
             return back()->withErrors(['reservasi' => $result['error']]);
@@ -462,38 +577,48 @@ class MerchantController extends Controller
     }
 
     /**
-     * Poin 7 & Poin 8: Pengaturan Profil, Foto Profil, & Penggantian User Role (Merchant <-> Konsumen)
+     * Pengaturan Profil, Foto Profil, & Penggantian User Role (Merchant <-> Konsumen).
      */
     public function updateProfil(Request $request): RedirectResponse
     {
         $user = Auth::user();
         $store = $this->currentStore();
+        $emailChanged = strtolower(trim((string) $request->input('email', ''))) !== strtolower((string) $user->email);
+        $passwordChanged = filled($request->input('password_baru'));
 
-        $validated = $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', 'in:merchant,konsumen'],
             'nomor_legalitas' => ['required', 'string', 'max:100'],
             'alamat_koordinat' => ['required', 'string', 'max:255'],
-            'foto_profil_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
-            'foto_profil_url' => ['nullable', 'url', 'max:500'],
-            'password_baru' => ['nullable', 'string', 'min:6'],
-        ]);
+            'foto_profil_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:3072'],
+            'foto_profil_url' => ['nullable', 'url:http,https', 'max:500'],
+            'password_baru' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ];
+
+        if ($emailChanged || $passwordChanged) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validate($rules);
 
         $fotoProfil = $user->foto_profil;
         if ($request->hasFile('foto_profil_file')) {
-            $dir = public_path('uploads/avatars');
-            if (! File::exists($dir)) {
-                File::makeDirectory($dir, 0755, true);
-            }
-            $file = $request->file('foto_profil_file');
-            $fname = 'av_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
-            $file->move($dir, $fname);
-            $fotoProfil = 'uploads/avatars/' . $fname;
+            $fotoProfil = SafeImageUpload::store(
+                $request->file('foto_profil_file'),
+                'avatars',
+                'av_' . $user->id,
+                $user->foto_profil
+            );
         } elseif (! empty($validated['foto_profil_url'])) {
+            SafeImageUpload::delete($user->foto_profil);
             $fotoProfil = trim($validated['foto_profil_url']);
         }
 
+        $roleChanged = $validated['role'] !== $user->role;
+
+        // Do not write status_verifikasi from self-service profile updates.
         $updateData = [
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -501,24 +626,40 @@ class MerchantController extends Controller
             'alamat' => $validated['alamat_koordinat'],
             'no_identitas' => $validated['nomor_legalitas'],
             'foto_profil' => $fotoProfil,
-            'status_verifikasi' => 'approved',
         ];
 
-        if (! empty($validated['password_baru'])) {
+        if ($passwordChanged) {
             $updateData['password'] = Hash::make($validated['password_baru']);
         }
 
         $user->update($updateData);
 
-        $store->update([
+        $storeUpdate = [
             'alamat_koordinat' => $validated['alamat_koordinat'],
             'nomor_legalitas' => $validated['nomor_legalitas'],
-        ]);
+        ];
+        if ($validated['role'] === 'konsumen') {
+            $storeUpdate['is_buka'] = false;
+        }
+        $store->update($storeUpdate);
+
+        if ($passwordChanged) {
+            Auth::logoutOtherDevices($validated['password_baru']);
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+            $request->session()->regenerate();
+        } elseif ($roleChanged) {
+            $request->session()->regenerate();
+        }
 
         if ($validated['role'] === 'konsumen') {
             return redirect()
                 ->route('konsumen.dashboard')
-                ->with('success', 'Pengaturan akun disimpan dan peran Anda berhasil dialihkan menjadi Konsumen.');
+                ->with('success', 'Pengaturan akun disimpan, toko dinonaktifkan sementara, dan peran Anda berhasil dialihkan menjadi Konsumen.');
         }
 
         return back()->with('success', 'Profil, identitas, dan pengaturan akun Merchant berhasil diperbarui.');
