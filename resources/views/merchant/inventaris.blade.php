@@ -85,9 +85,15 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block font-bold mb-1">Alamat Lengkap Warung</label>
-                    <input type="text" name="alamat_koordinat" value="{{ old('alamat_koordinat', $store->alamat_koordinat) }}" required
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label class="block font-bold">Alamat Lengkap Warung</label>
+                        <button type="button" id="btnMerchantGeocode" class="px-2.5 py-1 rounded-lg bg-[#E74C3C] hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition">
+                            Cari Alamat di Peta
+                        </button>
+                    </div>
+                    <input type="text" id="inputAlamatToko" name="alamat_koordinat" value="{{ old('alamat_koordinat', $store->alamat_koordinat) }}" required
                            class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    <p id="merchantGeocodeStatus" class="hidden mt-1 text-[11px] font-semibold"></p>
                 </div>
 
                 <div>
@@ -395,6 +401,48 @@ const CATALOG_BASE_URL = @json(asset('images')) + '/';
         marker.setLatLng(e.latlng);
         syncCoords(e.latlng);
     });
+
+    const geocodeBtn = document.getElementById('btnMerchantGeocode');
+    const alamatInput = document.getElementById('inputAlamatToko');
+    const statusEl = document.getElementById('merchantGeocodeStatus');
+    const GEOCODE_SEARCH_URL = @json(route('geocode.search'));
+
+    if (geocodeBtn && alamatInput) {
+        geocodeBtn.addEventListener('click', async function () {
+            const q = alamatInput.value.trim();
+            if (q.length < 3) {
+                statusEl.textContent = 'Masukkan alamat lengkap minimal 3 karakter.';
+                statusEl.className = 'mt-1 text-[11px] font-semibold text-red-600';
+                return;
+            }
+            geocodeBtn.disabled = true;
+            statusEl.textContent = 'Mencari alamat di peta...';
+            statusEl.className = 'mt-1 text-[11px] font-semibold text-gray-500';
+            try {
+                const res = await fetch(GEOCODE_SEARCH_URL + '?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const payload = await res.json();
+                const best = (Array.isArray(payload.results) && payload.results.length > 0) ? payload.results[0] : null;
+                if (!best) {
+                    statusEl.textContent = 'Alamat tidak ditemukan otomatis. Geser pin merah langsung di peta.';
+                    statusEl.className = 'mt-1 text-[11px] font-semibold text-red-600';
+                    return;
+                }
+                marker.setLatLng([best.lat, best.lng]);
+                map.flyTo([best.lat, best.lng], 16, { duration: 0.45 });
+                latInput.value = Number(best.lat).toFixed(7);
+                lngInput.value = Number(best.lng).toFixed(7);
+                statusEl.textContent = 'Pin peta dipindahkan ke: ' + best.display_name;
+                statusEl.className = 'mt-1 text-[11px] font-semibold text-emerald-600';
+            } catch (_) {
+                statusEl.textContent = 'Gagal mencari alamat. Geser pin langsung di peta.';
+                statusEl.className = 'mt-1 text-[11px] font-semibold text-red-600';
+            } finally {
+                geocodeBtn.disabled = false;
+            }
+        });
+    }
 })();
 
 // ================= 2. HYBRID FOTO PRODUK & LIVE PREVIEW =================
